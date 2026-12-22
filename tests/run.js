@@ -430,5 +430,39 @@ test('une séance en cours sauvegardée se recharge', function () {
   assert.strictEqual(m.lessonProgress.step, 2);
 });
 
+console.log('\nAudio et hors ligne');
+
+var AL = require('../tools/audio-list.js');
+vm.runInContext(fs.readFileSync(path.join(root, 'content/audio.js'), 'utf8'), sandbox);
+var FIX = ' — lancez : tools\\voice\\venv\\Scripts\\python tools\\make-audio.py';
+test('chaque mot et chaque réplique a son audio, normal et lent', function () {
+  AL.texts(G).forEach(function (t) {
+    var n = G.audio[t];
+    assert.ok(n, 'pas d’audio pour « ' + t + ' »' + FIX);
+    ['n', 'l'].forEach(function (s) {
+      var f = path.join(root, 'audio', n + '-' + s + '.mp3');
+      assert.ok(fs.existsSync(f) && fs.statSync(f).size > 3000, 'fichier manquant ou vide : ' + n + '-' + s + '.mp3' + FIX);
+    });
+  });
+});
+test('aucun audio en trop, et chaque texte a son propre fichier', function () {
+  var names = Object.keys(G.audio).map(function (t) { return G.audio[t]; });
+  assert.strictEqual(new Set(names).size, names.length);
+  assert.deepStrictEqual(Object.keys(G.audio).sort(), AL.texts(G).sort());
+  assert.strictEqual(fs.readdirSync(path.join(root, 'audio')).filter(function (f) { return /\.mp3$/.test(f); }).length, names.length * 2);
+});
+test('νότα commence par la lettre grecque ν (U+03BD)', function () {
+  assert.strictEqual(word('nota').el.codePointAt(0), 0x3BD);
+  assert.ok(/^nota-/.test(G.audio['νότα']));
+});
+test('tous les fichiers de l’application sont gardés pour le mode hors ligne', function () {
+  var sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  var html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  var used = (html.match(/(?:src|href)="((?:js|css|fonts|content)\/[^"]+)"/g) || []).map(function (m) { return m.split('"')[1]; });
+  assert.ok(used.length > 8);
+  used.concat('content/audio.js').forEach(function (f) { assert.ok(sw.indexOf("'" + f + "'") !== -1, f); });
+  (sw.match(/'(?:js|css|fonts|content)\/[^']+'/g) || []).forEach(function (f) { assert.ok(fs.existsSync(path.join(root, f.slice(1, -1))), f); });
+});
+
 console.log('\n' + passed + ' réussis, ' + failed + ' échoués\n');
 process.exit(failed ? 1 : 0);

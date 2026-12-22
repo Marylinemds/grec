@@ -65,9 +65,14 @@
     route();
   }
 
-  loadScripts(G.files).then(Speech.init).then(boot).catch(function (e) {
+  loadScripts(['content/audio.js'].concat(G.files)).then(boot).catch(function (e) {
     app.textContent = e.message;
   });
+
+  // Hors ligne : sw.js garde l'application et l'audio sur l'appareil.
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () {});
+  }
 
   function save() { Storage.save(st); }
 
@@ -124,27 +129,21 @@
 
   function plural(n, one, many) { return n + ' ' + (n > 1 ? many : one); }
 
-  function say(text, rate) {
-    if (Speech.available()) Speech.speak(text, rate ? { rate: rate } : null);
-  }
+  function say(text) { Speech.speak(text); }
 
-  var SLOW = 0.6;
-
-  // Bouton d'écoute, suivi d'un bouton « Lent » (sauf opts.noSlow).
+  // Bouton d'écoute, suivi d'un bouton « Lent ».
   function playBtn(text, label, opts) {
     opts = opts || {};
-    function btn(lbl, rate, aria, extra) {
-      var b = h('button', { class: 'play' + (opts.mini ? ' mini' : '') + (extra || ''), type: 'button', 'aria-label': aria }, lbl);
+    function btn(lbl, slow, aria) {
+      var b = h('button', { class: 'play' + (opts.mini ? ' mini' : '') + (slow ? ' slow' : ''), type: 'button', 'aria-label': aria }, lbl);
       b.addEventListener('click', function () {
-        if (!Speech.available()) { b.textContent = 'Pas de voix grecque sur cet appareil'; return; }
-        Speech.speak(text, { rate: rate || opts.rate, voiceURI: opts.voiceURI });
-        if (opts.onPlay) opts.onPlay();
+        Speech.speak(text, { slow: slow }).then(function (r) {
+          b.textContent = r === 'error' ? 'Audio indisponible' : lbl;
+        });
       });
       return b;
     }
-    var main = btn(label || '▶ Écouter', null, 'Écouter');
-    if (opts.noSlow || !Speech.available()) return main;
-    return h('span', { class: 'audio' }, main, btn('Lent', SLOW, 'Écouter lentement', ' slow'));
+    return h('span', { class: 'audio' }, btn(label || '▶ Écouter', false, 'Écouter'), btn('Lent', true, 'Écouter lentement'));
   }
 
   function dots(n, cur) {
@@ -168,25 +167,7 @@
     };
   }
 
-  /* ---------- Aide : voix et clavier ---------- */
-
-  function voiceHelp() {
-    return h('div', null,
-      h('p', null, Speech.supported()
-        ? 'Cet appareil n’a pas de voix grecque : l’audio, les exercices à voix haute et la dictée ne peuvent pas fonctionner.'
-        : 'Ce navigateur ne sait pas lire à voix haute : l’audio ne peut pas fonctionner.'),
-      h('p', null, 'Pour installer une voix grecque :'),
-      h('ul', null,
-        h('li', null, h('strong', null, 'Android : '), 'Paramètres › Accessibilité (ou Gestion globale) › Synthèse vocale › moteur Google › Installer les données vocales › Ελληνικά.'),
-        h('li', null, h('strong', null, 'iPhone : '), 'Réglages › Accessibilité › Contenu énoncé › Voix › Grec › Melina.'),
-        h('li', null, h('strong', null, 'Windows : '), 'Paramètres › Heure et langue › Voix › Ajouter des voix › Grec.')),
-      h('p', { class: 'muted small-text' }, 'Ensuite, fermez complètement le navigateur et rouvrez l’application.'));
-  }
-
-  function voiceBanner() {
-    if (Speech.available()) return null;
-    return h('div', { class: 'banner' }, h('h3', null, 'Pas de voix grecque'), voiceHelp());
-  }
+  /* ---------- Aide : clavier ---------- */
 
   function keyboardHelp() {
     return h('div', null,
@@ -241,10 +222,6 @@
           h('li', null, 'Une erreur revient, réponse cachée, jusqu’à ce qu’elle soit juste. Seule la première réponse compte pour vos progrès.'),
           h('li', null, 'Vous terminez en écrivant une phrase vraie sur votre vie.'),
           h('li', null, 'Le progrès, c’est ce que vous savez dire ou écrire seul. Pas de points ni de séries.'))),
-      h('h2', null, 'Audio'),
-      Speech.available()
-        ? h('p', null, '✓ Voix grecque trouvée sur cet appareil.')
-        : h('div', { class: 'banner' }, voiceHelp()),
       h('h2', null, 'Clavier'),
       keyboardHelp(),
       h('p', { class: 'muted small-text' }, 'Votre progression reste sur cet appareil. Pensez à l’exporter de temps en temps (Réglages).'),
@@ -282,7 +259,6 @@
       h('h1', null, inProgress ? 'Séance en cours'
         : due.length ? plural(due.length, 'élément à revoir', 'éléments à revoir') : 'Rien à revoir aujourd’hui'),
       h('p', null, lessonLine),
-      voiceBanner(),
       h('button', { class: 'primary block', onclick: function () {
         if (!inProgress) { st.session = null; save(); }
         go('#/seance');
@@ -409,12 +385,12 @@
   function selfCard(o, onAnswer, next) {
     var card = h('div', { class: 'card' + (o.center ? ' center' : '') });
     var zone = h('div');
-    var btn = h('button', { class: 'play block' }, Speech.available() ? o.revealLabel : 'Voir la réponse');
+    var btn = h('button', { class: 'play block' }, o.revealLabel);
     btn.addEventListener('click', function () {
       btn.remove();
       say(o.audio);
       add(zone, [o.reveal(),
-        Speech.available() ? playBtn(o.audio, '▶ Réécouter', { mini: true }) : h('p', { class: 'muted small-text' }, 'Pas de voix grecque : comparez avec le texte.'),
+        playBtn(o.audio, '▶ Réécouter', { mini: true }),
         o.question ? h('p', { style: 'margin-top:12px' }, o.question) : null,
         h('div', { class: 'row' },
           h('button', { class: 'yes', onclick: function () { onAnswer(true); next(); } }, o.yes || 'Juste'),
@@ -818,7 +794,7 @@
         var wrong = list.filter(function (w) { return !marks[w.id]; });
         if (!wrong.length) { render(); return; }
         // Montrer les mots faux, avec l'audio, avant de les redemander.
-        if (Speech.available()) Speech.speakAll(wrong.map(function (w) { return w.el; }));
+        Speech.speakAll(wrong.map(function (w) { return w.el; }));
         var nextBtn = h('button', { class: 'primary block', onclick: render }, 'Suivant');
         mount(head(),
           h('div', { class: 'feedback bad' },
@@ -892,9 +868,8 @@
         h('p', { class: 'gr-m' }, lesson.title),
         h('p', { class: 'muted' }, 'Écoutez d’abord, sans traduction. Plusieurs fois si vous voulez.'),
         h('button', { class: 'play block', onclick: function () {
-          if (!Speech.available()) return;
           Speech.speakAll(lesson.lines.map(lineText));
-        } }, Speech.available() ? '▶ Tout écouter' : 'Pas de voix grecque sur cet appareil'),
+        } }, '▶ Tout écouter'),
         h('div', { class: 'card' }, lesson.lines.map(function (x) {
           return h('div', { class: 'dlg-line' },
             h('div', { class: 'who' }, lesson.characters[x.speaker].el + (x.stage ? ' (' + x.stage + ')' : '')),
@@ -1037,9 +1012,6 @@
     if (!st.lessonsDone['alpha-6']) {
       return mount(h('h1', null, T.title), h('p', null, 'Ce test devient disponible après l’alphabet 6.'));
     }
-    if (!Speech.available()) {
-      return mount(h('h1', null, T.title), h('div', { class: 'banner' }, voiceHelp()));
-    }
     // Un test interrompu recommence depuis le début : rien n'est sauvegardé avant le résultat.
     var run = { reading: null, dictation: null };
 
@@ -1161,49 +1133,26 @@
 
   function viewSettings() {
     var msg = h('p', { class: 'small-text', role: 'status' });
-    var voiceBlock;
-    if (Speech.available()) {
-      var diag = h('p', { class: 'small-text muted diag', role: 'status' });
-      var showSent = function () {
-        var d = Speech.lastSent;
-        if (!d) return;
-        var codes = Array.from(d.text).map(function (c) { return 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0'); }).join(' ');
-        diag.textContent = 'Envoyé : « ' + d.text + ' » (' + codes + ') · voix : ' + d.voice + ' (' + d.lang + ') · vitesse ' + Math.round(d.rate * 100) + ' %';
-      };
-      var list = h('ul', { class: 'list voices' });
-      var renderVoices = function () {
-        list.innerHTML = '';
-        var used = Speech.current();
-        Speech.voices().forEach(function (v) {
-          var on = v.voiceURI === used;
-          add(list, h('li', { class: 'voice-row' + (on ? ' chosen' : '') },
-            h('div', { class: 'grow' },
-              h('div', null, h('strong', null, v.name), on ? h('span', { class: 'tag' }, ' ✓ utilisée') : null),
-              h('div', { class: 'muted small-text' }, v.lang + ' · ' + (v.localService ? 'sur l’appareil (hors ligne)' : 'en ligne'))),
-            h('div', { class: 'voice-btns' },
-              playBtn('νότα', '▶ νότα', { mini: true, noSlow: true, voiceURI: v.voiceURI, onPlay: function () { setTimeout(showSent, 50); } }),
-              playBtn('μπότα', '▶ μπότα', { mini: true, noSlow: true, voiceURI: v.voiceURI, onPlay: function () { setTimeout(showSent, 50); } }),
-              on ? null : h('button', { class: 'mini-choose', type: 'button', onclick: function () {
-                st.settings.voiceURI = v.voiceURI; Speech.configure(st.settings); save(); renderVoices();
-              } }, 'Choisir'))));
-        });
-      };
-      renderVoices();
-      var rateLabel = h('span', null, Math.round(st.settings.rate * 100) + ' %');
-      var rate = h('input', { type: 'range', min: '0.6', max: '1.1', step: '0.05', value: String(st.settings.rate), style: 'width:100%' });
-      rate.addEventListener('input', function () {
-        st.settings.rate = parseFloat(rate.value);
-        rateLabel.textContent = Math.round(st.settings.rate * 100) + ' %';
-        Speech.configure(st.settings); save();
-      });
-      voiceBlock = [
-        h('p', null, plural(Speech.voices().length, 'voix grecque sur cet appareil', 'voix grecques sur cet appareil') + '. Écoutez « νότα » (n) et « μπότα » (b, une botte) avec chacune, et choisissez la plus claire.'),
-        list, diag,
-        h('p', { style: 'margin-top:14px' }, 'Vitesse : ', rateLabel), rate,
-        playBtn('Καλημέρα! Τι θα πάρετε;', '▶ Tester la voix')];
-    } else {
-      voiceBlock = voiceHelp();
+    // 100 % = vitesse de l'enregistrement (0,85 dans les sauvegardes).
+    function pct() { return Math.round(st.settings.rate / 0.85 * 100) + ' %'; }
+    var rateLabel = h('span', null, pct());
+    var rate = h('input', { type: 'range', min: '0.6', max: '1.1', step: '0.05', value: String(st.settings.rate), 'aria-label': 'Vitesse', style: 'width:100%' });
+    rate.addEventListener('input', function () {
+      st.settings.rate = parseFloat(rate.value);
+      rateLabel.textContent = pct();
+      Speech.configure(st.settings); save();
+    });
+    var offline = h('p', { class: 'small-text muted', role: 'status' },
+      'Pas encore disponible hors ligne : gardez l’application ouverte quelques instants avec Internet.');
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      navigator.serviceWorker.ready.then(function () { offline.textContent = '✓ Leçons et audio disponibles hors ligne sur cet appareil.'; });
     }
+    var audioBlock = [
+      h('p', null, 'Vitesse : ', rateLabel), rate,
+      playBtn('Καλημέρα! Τι θα πάρετε;', '▶ Tester la voix'),
+      offline,
+      h('p', { class: 'small-text muted' }, 'Voix : JOY (Chara Kaltsou), licence ',
+        h('a', { href: 'https://creativecommons.org/licenses/by-nc/4.0/' }, 'CC BY-NC 4.0'), '. Les mêmes enregistrements sur tous vos appareils.')];
 
     function modeRadio(value, label) {
       var r = h('input', { type: 'radio', name: 'mode', value: value, checked: st.settings.answerMode === value });
@@ -1224,7 +1173,7 @@
 
     mount(
       h('h1', null, 'Réglages'),
-      h('h2', null, 'Audio'), h('div', { class: 'card' }, voiceBlock),
+      h('h2', null, 'Audio'), h('div', { class: 'card' }, audioBlock),
       h('h2', null, 'Réponses au test à froid'),
       h('div', { class: 'card' }, modeRadio('type', 'En tapant (vérifié automatiquement)'), modeRadio('speak', 'À voix haute (je compare avec l’audio et je juge)')),
       h('h2', null, 'Clavier grec'), h('div', { class: 'card' }, keyboardHelp()),

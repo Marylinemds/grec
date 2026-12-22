@@ -1,96 +1,69 @@
-/* Audio : synthèse vocale de l'appareil, avec une voix grecque. */
+/*
+  Audio : fichiers enregistrés avec l'application (audio/), les mêmes sur tous les appareils.
+  La liste texte → fichier est dans content/audio.js, générée par tools/make-audio.py.
+  La voix de l'appareil n'est jamais utilisée.
+*/
 (function (root) {
   'use strict';
 
-  var synth = root.speechSynthesis;
-  var voices = [];
-  var settings = { voiceURI: null, rate: 0.85 };
+  var NORMAL = 0.85;        // valeur du réglage « Vitesse » qui correspond à l'enregistrement d'origine
+  var settings = { rate: NORMAL };
+  var player = null;        // un seul lecteur : l'iPhone n'autorise que celui débloqué par un toucher
+  var token = 0;            // change à chaque nouveau son ou arrêt
+  var finish = null;        // termine l'attente du son en cours
 
-  function isGreek(v) { return /^el([-_]|$)/i.test(v.lang); }
-
-  function refresh() {
-    voices = synth ? synth.getVoices().filter(isGreek) : [];
+  function file(text, slow) {
+    var name = (root.GREC.audio || {})[text];
+    return name ? 'audio/' + name + (slow ? '-l' : '-n') + '.mp3' : null;
   }
 
-  // Attend que l'appareil ait donné sa liste de voix (elle arrive parfois en retard).
-  function init() {
-    return new Promise(function (resolve) {
-      if (!synth) { resolve(); return; }
-      refresh();
-      if (voices.length) { resolve(); return; }
-      var done = false;
-      function finish() { if (!done) { done = true; refresh(); resolve(); } }
-      synth.addEventListener('voiceschanged', function () { refresh(); if (voices.length) finish(); });
-      setTimeout(finish, 2000);
-    });
+  function halt() {
+    token++;
+    if (player) player.pause();
+    if (finish) finish('stopped');
   }
 
-  function voice(uri) {
-    uri = uri || settings.voiceURI;
-    var v = voices.filter(function (x) { return x.voiceURI === uri; })[0];
-    return v || voices.filter(function (x) { return x.localService; })[0] || voices[0] || null;
-  }
-
-  /*
-    Éviter que le début du son soit coupé :
-    - on n'interrompt que si quelque chose joue vraiment, puis on laisse une courte pause ;
-    - si rien n'a joué depuis un moment, une courte amorce silencieuse « réveille » la sortie audio
-      (téléphone, écouteurs Bluetooth) avant le vrai mot.
-  */
-  var GAP_MS = 150;
-  var SLEEP_MS = 3000;
-  var lastEnd = 0;
-  var token = 0;
-
+  // Résultat : 'ok' (écouté jusqu'au bout), 'stopped' (interrompu) ou 'error' (fichier introuvable).
   function speak(text, opts) {
-    opts = opts || {};
-    var mine = ++token;
+    halt();
+    var src = file(text, opts && opts.slow);
+    if (!src) return Promise.resolve('error');
+    if (!player) { player = new Audio(); player.preload = 'auto'; }
     return new Promise(function (resolve) {
-      if (!synth || !voices.length) { resolve(false); return; }
-      var busy = synth.speaking || synth.pending;
-      if (busy) synth.cancel();
-      // Sans attente quand rien ne joue : sur iPhone, le premier son doit partir directement du toucher.
-      function start() {
-        if (mine !== token) { resolve(false); return; }   // un autre son a été demandé entre-temps
-        if (synth.paused) synth.resume();
-        var v = voice(opts.voiceURI);
-        if (Date.now() - lastEnd > SLEEP_MS) {
-          var warm = new SpeechSynthesisUtterance(',');
-          warm.lang = 'el-GR';
-          warm.voice = v;
-          warm.volume = 0;
-          synth.speak(warm);
-        }
-        var u = new SpeechSynthesisUtterance(text);
-        u.lang = 'el-GR';
-        u.voice = v;
-        u.rate = opts.rate || settings.rate;
-        u.onend = function () { lastEnd = Date.now(); resolve(true); };
-        u.onerror = function () { lastEnd = Date.now(); resolve(false); };
-        api.lastSent = { text: text, voice: v ? v.name : '', lang: v ? v.lang : u.lang, rate: u.rate };
-        synth.speak(u);
-      }
-      if (busy) setTimeout(start, GAP_MS); else start();
+      var done = function (result) {
+        if (finish !== done) return;
+        finish = null;
+        player.onended = player.onerror = null;
+        resolve(result);
+      };
+      finish = done;
+      player.onended = function () { done('ok'); };
+      player.onerror = function () { done('error'); };
+      player.src = src;
+      player.defaultPlaybackRate = player.playbackRate = opts && opts.slow ? 1 : settings.rate / NORMAL;
+      var p = player.play();
+      if (p) p.catch(function (e) { done(e && e.name === 'NotSupportedError' ? 'error' : 'stopped'); });
     });
   }
 
-  function speakAll(texts, opts) {
+  function speakAll(texts) {
     return texts.reduce(function (p, t) {
-      return p.then(function () { return speak(t, opts); })
-              .then(function () { return new Promise(function (r) { setTimeout(r, 450); }); });
-    }, Promise.resolve());
+      return p.then(function (go) {
+        if (!go) return false;
+        var playing = speak(t), mine = token;
+        return playing.then(function (r) {
+          if (r !== 'ok') return false;
+          return new Promise(function (next) { setTimeout(function () { next(mine === token); }, 450); });
+        });
+      });
+    }, Promise.resolve(true));
   }
 
-  var api = root.Speech = {
-    lastSent: null,
-    init: init,
-    available: function () { return voices.length > 0; },
-    supported: function () { return !!synth; },
-    voices: function () { return voices.slice(); },
-    current: function () { var v = voice(); return v ? v.voiceURI : null; },
-    configure: function (s) { settings.voiceURI = s.voiceURI; settings.rate = s.rate; },
+  root.Speech = {
+    file: file,
+    configure: function (s) { settings.rate = s.rate || NORMAL; },
     speak: speak,
     speakAll: speakAll,
-    stop: function () { token++; if (synth) synth.cancel(); }
+    stop: halt
   };
 })(this);

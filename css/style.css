@@ -196,15 +196,6 @@ input:focus, textarea:focus { outline: none; border-color: var(--sea); }
 .audio > .play:first-child { flex: 1 1 auto; }
 .play.slow { flex: none; font-size: 0.85rem; padding-left: 10px; padding-right: 10px; }
 
-/* Test des voix (Réglages) */
-.voice-row { flex-wrap: wrap; row-gap: 8px; }
-.voice-row > .grow { flex-basis: 100%; }
-.voice-row.chosen { background: var(--sea-soft); margin: 0 -10px; padding: 12px 10px; border-radius: 10px; }
-.voice-btns { display: flex; gap: 6px; flex-wrap: wrap; }
-.voice-btns .play { font-family: var(--greek); font-size: 1.05rem; }
-.mini-choose { min-height: 36px; padding: 4px 12px; font-size: 0.9rem; }
-.diag { margin-top: 10px; word-break: break-word; }
-
 /* Reprise des erreurs */
 .retry-line { color: var(--small); font-weight: 600; }
 .paper-row { flex-wrap: wrap; }

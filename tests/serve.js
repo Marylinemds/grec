@@ -2,7 +2,7 @@
 'use strict';
 var http = require('http'), fs = require('fs'), path = require('path');
 var root = path.join(__dirname, '..');
-var types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json', '.md': 'text/plain' };
+var types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json', '.md': 'text/plain', '.mp3': 'audio/mpeg' };
 http.createServer(function (req, res) {
   var p = decodeURIComponent(req.url.split('?')[0]);
   if (p === '/') p = '/index.html';

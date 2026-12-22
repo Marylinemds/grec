@@ -13,12 +13,17 @@ js/compare.js         answer checking: accents, final sigma, variants, common mi
 js/rounds.js          correction rounds: mistakes come back hidden until all correct; only the first try counts
 js/keyboard.js        on-screen Greek keyboard
 js/storage.js         saving on the device, export / import
-js/speech.js          Greek voice of the device
+js/speech.js          plays the saved audio files
 js/app.js             screens
 content/index.js      list of content files, course order, "Je sais…" items
 content/alphabet/     6 alphabet lessons
 content/dialogues/    dialogues
 content/final-test.js final reading test
+content/audio.js      text → audio file (generated, do not edit)
+audio/                recorded Greek, normal and slow (generated; licence in audio/README.txt)
+sw.js                 keeps the app, lessons and audio on the device for offline use
+tools/make-audio.py   generates the audio for the lessons
+tools/audio-list.js   lists every Greek text that needs audio
 tests/run.js          automated tests
 tests/serve.js        local server for trying the app
 ```
@@ -27,6 +32,22 @@ tests/serve.js        local server for trying the app
 
 1. Copy an existing file in `content/` (for example `content/dialogues/01-kafeneio.js`) and change its text and `id`.
 2. In `content/index.js`, add its path to `files` and its `id` to `course`.
+3. Generate its audio. This only creates what is missing, and removes files no longer used:
+   ```powershell
+   tools\voice\venv\Scripts\python tools\make-audio.py
+   ```
+4. Run `node tests/run.js`. It fails if any word or line has no audio.
+
+The voice (JOY, a Piper model) runs on the computer, with no account or cost. It lives in `tools/voice/`, which is not in git. On a new computer with Python 3.12, set it up once; the first run then downloads the model (61 MB):
+
+```powershell
+python -m venv tools\voice\venv
+```
+```powershell
+tools\voice\venv\Scripts\python -m pip install -r tools\requirements.txt
+```
+
+JOY is licensed CC BY-NC 4.0: keep the credit in Réglages, and don't use the audio commercially.
 
 In a dialogue, `parts` holds the accepted answers: the first option of each part is the reference, the others are accepted variants. `traps` are common mistakes that get a specific explanation. The comment at the top of the dialogue file explains the format.
 
@@ -46,7 +67,7 @@ To test the schedule, add `?jour=2027-01-15` before the `#` in the address (for 
 node tests/run.js
 ```
 
-These cover the review schedule (1, 3, 7, 21, 60 days; a miss comes back the next day), the 80 % rule, the "green after two successes 7 days apart" rule, answer checking, variants and common mistakes, the strict dictation, and the course content: 24 letters, 5 kept words per lesson, and final-test words that never appear in the lessons.
+These cover the review schedule (1, 3, 7, 21, 60 days; a miss comes back the next day), the 80 % rule, the "green after two successes 7 days apart" rule, answer checking, variants and common mistakes, the strict dictation, and the course content: 24 letters, 5 kept words per lesson, final-test words that never appear in the lessons, and audio for every word and line.
 
 ## Putting it on your phone (GitHub Pages)
 
@@ -75,7 +96,8 @@ On the free plan, the repository must be **public**. That means the app's code a
 
 To update the app later: `git add .`, `git commit -m "…"`, `git push`.
 
-## Device checklist
+## On the device
 
-- **A Greek voice**: the app tells you if there is none and explains how to install one.
-- **A Greek keyboard**: setup steps are in Réglages.
+- **Audio**: nothing to install. The recordings are the same on every device.
+- **Offline**: open the app once with internet. Réglages shows when the lessons and audio are available offline.
+- **Greek keyboard**: on screen, under every Greek field. A physical keyboard also works.

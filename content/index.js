@@ -4,7 +4,9 @@
   Pour ajouter une leçon :
     1. créer son fichier dans content/ (copier un fichier existant comme modèle) ;
     2. ajouter son chemin dans GREC.files ci-dessous ;
-    3. ajouter son id dans GREC.course, à la place voulue.
+    3. ajouter son id dans GREC.course, à la place voulue ;
+    4. générer son audio : tools\voice\venv\Scripts\python tools\make-audio.py
+       (node tests/run.js échoue tant qu'un audio manque).
 */
 window.GREC = {
   lessons: {},
