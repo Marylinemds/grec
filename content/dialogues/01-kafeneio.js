@@ -1,5 +1,5 @@
 /*
-  Dialogue. Chaque réplique est un élément de révision : on voit le français, on produit le grec.
+  Dialogue. Chaque réplique est un élément de révision : on voit le français, on retrouve le grec.
 
   « parts » : la réponse découpée en morceaux. Le premier choix de chaque morceau
   est la réponse de référence ; les suivants sont des variantes acceptées.

@@ -89,7 +89,7 @@
     return daysBetween(wins[0].d, wins[wins.length - 1].d) >= SOLID_GAP;
   }
 
-  // Produit seul : le dernier rappel à froid était juste.
+  // Su seul : le dernier rappel à froid était juste.
   function isProducible(item) {
     var last = item && lastReview(item);
     return !!(last && last.ok);

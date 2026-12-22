@@ -205,12 +205,12 @@
       h('p', { class: 'muted' }, 'Bienvenue. Quelques mots sur la méthode, une seule fois.'),
       h('div', { class: 'card' },
         h('ul', null,
-          h('li', null, 'Vous produisez le grec de mémoire, avant de voir la réponse. Pas de choix multiples.'),
+          h('li', null, 'Vous retrouvez le grec de mémoire, à l’écrit ou à voix haute, avant de voir la réponse. Pas de choix multiples.'),
           h('li', null, 'Chaque séance commence par un test à froid de ce que vous avez appris, à intervalles croissants (1, 3, 7, 21, 60 jours).'),
           h('li', null, 'Moins de 80 % de réussite : la séance est une révision, sans nouveauté.'),
           h('li', null, 'Peu de choses nouvelles à la fois : environ 5 par séance.'),
           h('li', null, 'Vous terminez en écrivant une phrase vraie sur votre vie.'),
-          h('li', null, 'Le progrès, c’est ce que vous savez produire seul. Pas de points ni de séries.'))),
+          h('li', null, 'Le progrès, c’est ce que vous savez dire ou écrire seul. Pas de points ni de séries.'))),
       h('h2', null, 'Audio'),
       Speech.available()
         ? h('p', null, '✓ Voix grecque trouvée sur cet appareil.')
@@ -573,7 +573,7 @@
       h('div', { class: 'card' },
         h('p', null, 'Καλή συνέχεια! (bonne continuation)'),
         h('p', null, tomorrow ? 'Demain : ' + plural(tomorrow, 'élément à revoir', 'éléments à revoir') + '.' : 'Demain : rien à revoir.')),
-      h('a', { class: 'btn block', href: '#/progres' }, 'Voir ce que je sais produire'),
+      h('a', { class: 'btn block', href: '#/progres' }, 'Voir mes progrès'),
       h('a', { class: 'btn block', href: '#/' }, 'Retour à l’accueil'));
   }
 
@@ -699,7 +699,7 @@
   function lineText(x) { return Compare.reference(x); }
 
   function runDialogue(lesson, done) {
-    var names = ['Écouter', 'Comprendre', 'Répéter', 'Produire'];
+    var names = ['Écouter', 'Comprendre', 'Répéter', 'Écrire'];
 
     function head(i) {
       return [h('p', { class: 'muted small-text' }, 'Dialogue ' + lesson.number + ' · étape ' + (i + 1) + ' / 4'),
@@ -930,7 +930,7 @@
       if (SPEC[id].kind === 'word') words++; else lines++;
     });
     mount(
-      h('h1', null, 'Ce que je sais produire'),
+      h('h1', null, 'Ce que je sais dire et écrire'),
       h('div', { class: 'card' },
         h('p', { class: 'muted small-text' }, 'Seul, de mémoire, au dernier test à froid :'),
         h('div', { class: 'stats' },
