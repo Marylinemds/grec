@@ -224,8 +224,8 @@
         h('ul', null,
           h('li', null, 'Vous retrouvez le grec de mémoire, à l’écrit ou à voix haute, avant de voir la réponse. Pas de choix multiples.'),
           h('li', null, 'Chaque séance commence par un test à froid de ce que vous avez appris, à intervalles croissants (1, 3, 7, 21, 60 jours).'),
-          h('li', null, 'Moins de 80 % de réussite : la séance est une révision, sans nouveauté.'),
-          h('li', null, 'Peu de choses nouvelles à la fois : environ 5 par séance.'),
+          h('li', null, 'Avant chaque nouvelle leçon, un test rapide sur la précédente. À 80 % de réussite, la suivante s’ouvre ; sinon, vous reprenez vos erreurs et vous le repassez.'),
+          h('li', null, 'Peu de choses nouvelles à la fois : environ 5 par leçon. Autant de leçons par jour que vous voulez.'),
           h('li', null, 'Une erreur revient, réponse cachée, jusqu’à ce qu’elle soit juste. Seule la première réponse compte pour vos progrès.'),
           h('li', null, 'Après le premier dialogue, vous transformez des phrases connues, un seul mot à la fois.'),
           h('li', null, 'Le progrès, c’est ce que vous savez dire ou écrire seul. Pas de points ni de séries.'))),
@@ -243,14 +243,11 @@
 
   function viewHome() {
     var due = SRS.dueIds(st.items, today);
-    var next = SRS.nextLesson(G.course, st.lessonsDone);
-    var day = st.days[today];
+    var up = nextUp();
     var lessonLine;
-    if (st.newLessonOn === today) lessonLine = 'Leçon du jour faite. Demain, la suite.';
-    else if (day && !SRS.decision(day.tested, day.correct).newAllowed) lessonLine = 'Aujourd’hui, révision seulement : le test à froid est sous 80 %.';
-    else if (next) lessonLine = (st.lessonProgress && st.lessonProgress.id === next ? 'Leçon en cours : ' : 'Ensuite : ') +
-      lessonTitle(G.lessons[next]) + (due.length ? ' (si le test à froid atteint 80 %)' : '');
-    else lessonLine = 'Toutes les leçons disponibles sont faites : la séance est une révision.';
+    if (up.mode === 'finished') lessonLine = 'Toutes les leçons disponibles sont faites : la séance est une révision.';
+    else if (st.lessonProgress && st.lessonProgress.id === up.lesson) lessonLine = 'Leçon en cours : ' + lessonTitle(G.lessons[up.lesson]) + (due.length ? ', après les révisions.' : '');
+    else lessonLine = 'Ensuite : ' + (up.mode === 'quiz' && !due.length ? 'un test rapide, puis ' : '') + lessonTitle(G.lessons[up.lesson]);
 
     var inProgress = sessionInProgress();
     var finalCard = null;
@@ -288,13 +285,14 @@
       item(id, retry, onAnswer, next)  carte d'exercice ; onAnswer(ok) dès la réponse, next() pour avancer
       onFirst(id, ok)              facultatif : réponse du premier tour (la seule qui compte)
       done()                       exercice terminé (tout est juste)
+      finished(state)              facultatif : vrai pour terminer avant que tout soit juste
       stop                         texte du lien pour s'arrêter, ou null
   */
   function runExercise(cfg) {
     function render() {
       var s = cfg.get();
       var c = Rounds.current(s);
-      if (!c) { cfg.done(); return; }
+      if (!c || (cfg.finished && cfg.finished(s))) { cfg.done(); return; }
       if (c.type === 'pause') {
         mount(cfg.head(), roundLine(s, c),
           pauseCard(Rounds.pauseCandidate(s, c.id), c.id, function () { cfg.set(Rounds.pauseDone(cfg.get())); render(); }),
@@ -494,6 +492,7 @@
     var p = st.session.phase;
     if (p === 'test') return phaseTest();
     if (p === 'after') return phaseAfter();
+    if (p === 'quiz') return phaseQuiz();
     if (p === 'lesson') return phaseLesson();
     if (p === 'transform' || p === 'phrase') return phaseTransform();   // « phrase » : séance d'une ancienne version
     return phaseEnd();
@@ -523,8 +522,33 @@
     });
   }
 
+  function nextUp() { return SRS.nextUp(st, G.course, lessonItems, today); }
+
+  // Éléments de révision appris dans une leçon.
+  function lessonItems(lid) {
+    return Object.keys(SPEC).filter(function (id) { return SPEC[id].lesson === lid; });
+  }
+
+  function lessonButton(lid) {
+    return h('button', { class: 'primary block', onclick: function () { st.session.lessonId = lid; setPhase('lesson'); } },
+      st.lessonProgress && st.lessonProgress.id === lid ? 'Reprendre la leçon' : 'Commencer la leçon');
+  }
+
+  // À partir de la 3e leçon de la journée : une information, pas un blocage.
+  function tomorrowLine(lid) {
+    if (SRS.lessonsOn(st.lessonsDone, today) < 2) return null;
+    var fresh = lessonItems(lid).filter(function (id) { return !st.items[id]; }).length;
+    var n = SRS.dueIds(st.items, SRS.addDays(today, 1)).length + fresh;
+    return h('p', { class: 'muted small-text' }, 'Demain : ' + plural(n, 'révision prévue', 'révisions prévues') + ', avec cette leçon.');
+  }
+
+  function endButton(cls) {
+    return h('button', { class: cls, onclick: function () { setPhase('transform'); } },
+      transformsToday().length ? 'Je transforme une phrase' : 'Terminer la séance');
+  }
+
   function phaseAfter() {
-    var plan = SRS.planAfterTest(st, G.course, today);
+    var up = nextUp();
     var score = Rounds.firstScore(st.session.test);
     var lines = [];
     if (score.tested) {
@@ -535,24 +559,84 @@
     } else {
       lines.push(h('p', null, 'Rien à revoir aujourd’hui.'));
     }
-    var btn;
-    if (plan.mode === 'lesson') {
-      if (score.tested) lines.push(h('p', null, 'Au moins 80 % : nouvelle leçon aujourd’hui.'));
-      lines.push(h('p', null, h('strong', null, lessonTitle(G.lessons[plan.lesson]))));
-      var resuming = st.lessonProgress && st.lessonProgress.id === plan.lesson;
-      btn = h('button', { class: 'primary block', onclick: function () {
-        st.session.lessonId = plan.lesson; setPhase('lesson');
-      } }, resuming ? 'Reprendre la leçon' : 'Commencer la leçon');
+    if (up.mode === 'finished') {
+      lines.push(h('p', null, 'Toutes les leçons disponibles sont faites : aujourd’hui, révision seulement.'), endButton('primary block'));
+    } else if (up.mode === 'lesson') {
+      lines.push(h('p', null, 'Leçon suivante :'), h('p', null, h('strong', null, lessonTitle(G.lessons[up.lesson]))),
+        tomorrowLine(up.lesson), lessonButton(up.lesson), endButton('block'));
     } else {
-      lines.push(h('p', null, plan.mode === 'review'
-        ? 'Moins de 80 % : aujourd’hui, pas de nouvelle leçon.'
-        : plan.mode === 'doneToday'
-          ? 'La leçon du jour est déjà faite.'
-          : 'Toutes les leçons disponibles sont faites : aujourd’hui, révision seulement.'));
-      btn = h('button', { class: 'primary block', onclick: function () { setPhase('transform'); } },
-        transformsToday().length ? 'Je transforme une phrase' : 'Terminer la séance');
+      var started = st.quiz && st.quiz.after === up.last && st.quiz.ex;
+      lines.push(h('p', null, 'Un test rapide, de mémoire, ouvre la leçon suivante :'),
+        h('p', null, h('strong', null, lessonTitle(G.lessons[up.lesson]))),
+        h('button', { class: 'primary block', onclick: function () { setPhase('quiz'); } },
+          started ? 'Reprendre le test rapide' : 'Commencer le test rapide'),
+        endButton('block'));
     }
-    mount(h('h1', null, score.tested ? 'Bilan du test' : 'Séance du jour'), h('div', { class: 'card' }, lines, btn));
+    mount(h('h1', null, score.tested ? 'Bilan du test' : 'Séance du jour'), h('div', { class: 'card' }, lines));
+  }
+
+  /* ---------- Test rapide avant une nouvelle leçon ---------- */
+
+  // Il ne passe jamais par record() : ni le calendrier, ni les 7 jours, ni les progrès n'en tiennent compte.
+  function phaseQuiz() {
+    var up = nextUp();
+    if (up.mode === 'finished') return setPhase('transform');
+    if (!st.quiz || st.quiz.after !== up.last) st.quiz = { after: up.last, passed: false, ex: null, missed: [] };
+    var q = st.quiz;
+    if (!q.ex) q.ex = Rounds.create(SRS.quizItems(lessonItems(up.last), knownItems(), q.missed, Math.random));
+    q.ex.queue = q.ex.queue.filter(function (id) { return SPEC[id]; });
+    save();
+
+    // Fin du premier tour à 80 % : la leçon s'ouvre tout de suite, sauf si l'on choisit de reprendre ses erreurs.
+    function openNow() {
+      var s = st.quiz.ex, score = Rounds.firstScore(s);
+      return s.round > 1 && SRS.decision(score.tested, score.correct).newAllowed && !st.quiz.fix;
+    }
+    runExercise({
+      get: function () { return st.quiz.ex; },
+      set: function (n) { st.quiz.ex = n; if (openNow()) st.quiz.passed = true; save(); },
+      head: function () {
+        return [h('h1', null, 'Test rapide'), h('p', { class: 'muted small-text' },
+          'De mémoire : la dernière leçon et quelques éléments plus anciens. Vos révisions prévues ne changent pas.')];
+      },
+      item: function (id, retry, onAnswer, next) { return recallCard(SPEC[id], onAnswer, next); },
+      finished: openNow,
+      done: quizResult,
+      stop: 'Arrêter ici et reprendre plus tard'
+    });
+  }
+
+  // Éléments appris dont le contenu existe toujours.
+  function knownItems() {
+    var out = {};
+    Object.keys(st.items).forEach(function (id) { if (SPEC[id]) out[id] = st.items[id]; });
+    return out;
+  }
+
+  function quizResult() {
+    var q = st.quiz, s = q.ex, score = Rounds.firstScore(s);
+    var next = SRS.nextLesson(G.course, st.lessonsDone);
+    var passed = SRS.decision(score.tested, score.correct).newAllowed;
+    var wrong = score.tested - score.correct;
+    var card = [h('p', { class: 'big-number' }, score.correct + ' / ' + score.tested),
+      h('p', { class: 'muted' }, 'justes du premier coup (' + SRS.decision(score.tested, score.correct).percent + ' %)')];
+    if (passed) {
+      card.push(h('p', null, 'La leçon suivante est ouverte :'), h('p', null, h('strong', null, lessonTitle(G.lessons[next]))),
+        tomorrowLine(next), lessonButton(next));
+      if (!Rounds.isDone(s)) {
+        card.push(h('button', { class: 'block', onclick: function () { q.fix = true; save(); phaseQuiz(); } },
+          'Reprendre d’abord ' + (wrong > 1 ? 'mes ' + wrong + ' erreurs' : 'mon erreur')));
+      }
+    } else {
+      card.push(h('p', null, 'Il faut 80 % pour ouvrir la leçon suivante. Vos erreurs ont été reprises : vous pouvez repasser le test tout de suite.'),
+        h('button', { class: 'primary block', onclick: function () {
+          q.missed = Object.keys(s.first).filter(function (id) { return !s.first[id]; });
+          q.ex = null;
+          save(); phaseQuiz();
+        } }, 'Repasser le test'),
+        endButton('block'));
+    }
+    mount(h('h1', null, 'Test rapide'), h('div', { class: 'card' }, card));
   }
 
   function phaseLesson() {
@@ -569,7 +653,7 @@
   function learn(lesson, ids) {
     ids.forEach(function (id) { if (!st.items[id]) st.items[id] = SRS.newItem(today); });
     st.lessonsDone[lesson.id] = today;
-    st.newLessonOn = today;
+    st.quiz = null;   // le prochain test rapide portera sur cette leçon
     save();
   }
 
@@ -609,11 +693,16 @@
 
   function phaseEnd() {
     var tomorrow = SRS.dueIds(st.items, SRS.addDays(today, 1)).length;
+    var up = nextUp();
     mount(
       h('h1', null, 'Séance terminée'),
       h('div', { class: 'card' },
         h('p', null, 'Καλή συνέχεια! (bonne continuation)'),
         h('p', null, tomorrow ? 'Demain : ' + plural(tomorrow, 'élément à revoir', 'éléments à revoir') + '.' : 'Demain : rien à revoir.')),
+      up.mode === 'finished' ? null : h('button', { class: 'primary block', onclick: function () {
+        st.session = { day: today, phase: up.mode === 'quiz' ? 'quiz' : 'after', test: Rounds.create([]), lessonId: null };
+        save(); renderSession();
+      } }, 'Continuer : leçon suivante'),
       h('a', { class: 'btn block', href: '#/progres' }, 'Voir mes progrès'),
       h('a', { class: 'btn block', href: '#/' }, 'Retour à l’accueil'));
   }

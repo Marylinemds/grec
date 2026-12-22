@@ -72,7 +72,7 @@ To test the schedule, add `?jour=2027-01-15` before the `#` in the address (for 
 node tests/run.js
 ```
 
-These cover the review schedule (1, 3, 7, 21, 60 days; a miss comes back the next day), the 80 % rule, the "green after two successes 7 days apart" rule, answer checking, variants and common mistakes, the strict dictation, and the course content: 24 letters, 5 kept words per lesson, final-test reading words that never appear in the lessons, dictation words that were all learned, sentences to transform (one word changed, only learned words), and audio for every word and line.
+These cover the review schedule (1, 3, 7, 21, 60 days; a miss comes back the next day), the 80 % rule, the quick test before each new lesson (no daily limit, never changes the schedule), the "green after two successes 7 days apart" rule, answer checking, variants and common mistakes, the strict dictation, and the course content: 24 letters, 5 kept words per lesson, final-test reading words that never appear in the lessons, dictation words that were all learned, sentences to transform (one word changed, only learned words), and audio for every word and line.
 
 ## Putting it on your phone (GitHub Pages)
 

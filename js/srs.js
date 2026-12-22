@@ -68,8 +68,7 @@
       });
   }
 
-  // Règle des 80 % : nouvelle leçon seulement si au moins 80 % de réussite,
-  // ou si rien n'était à revoir.
+  // Règle des 80 % : au moins 80 % de réussite (ou rien à tester).
   function decision(tested, correct) {
     return {
       tested: tested,
@@ -106,22 +105,67 @@
     return null;
   }
 
+  // Dernière leçon finie (la plus récente ; le même jour, la plus avancée du parcours), ou null.
+  function lastLesson(course, lessonsDone) {
+    return course.reduce(function (best, id) {
+      if (!lessonsDone[id]) return best;
+      return best === null || lessonsDone[id] >= lessonsDone[best] ? id : best;
+    }, null);
+  }
+
+  // Les révisions du jour contenaient toute la leçon, avec au moins 80 % de réussite.
+  function reviewsCover(state, ids, today) {
+    var day = (state.days || {})[today];
+    if (!day || !ids.length || !decision(day.tested, day.correct).newAllowed) return false;
+    return ids.every(function (id) {
+      var last = (state.items || {})[id] && lastReview(state.items[id]);
+      return !!last && last.d === today;
+    });
+  }
+
   /*
-    Ce que la séance du jour propose, une fois le test à froid fait.
-    dayStats : { tested, correct } cumulés sur la journée.
-    Une seule nouvelle leçon par jour, et seulement si la règle des 80 % le permet.
+    Ce qui vient après les révisions du jour. Aucune limite de leçons par jour.
+      'lesson'   → la leçon « lesson » est ouverte : première du parcours, déjà commencée,
+                   test rapide réussi, ou révisions du jour contenant toute la dernière leçon (80 %) ;
+      'quiz'     → d'abord le test rapide sur « last », la dernière leçon finie ;
+      'finished' → plus de leçon disponible.
+    lessonIds(id) : éléments de révision d'une leçon.
   */
-  function planAfterTest(state, course, today) {
-    var day = (state.days && state.days[today]) || { tested: 0, correct: 0 };
-    var d = decision(day.tested, day.correct);
-    var next = nextLesson(course, state.lessonsDone || {});
-    var alreadyToday = state.newLessonOn === today;
-    var mode;
-    if (!d.newAllowed) mode = 'review';          // moins de 80 % : révision seulement
-    else if (!next) mode = 'finished';           // plus de leçon disponible
-    else if (alreadyToday) mode = 'doneToday';   // déjà une leçon aujourd'hui
-    else mode = 'lesson';
-    return { decision: d, mode: mode, lesson: mode === 'lesson' ? next : null };
+  function nextUp(state, course, lessonIds, today) {
+    var done = state.lessonsDone || {};
+    var next = nextLesson(course, done), last = lastLesson(course, done);
+    if (!next) return { mode: 'finished', lesson: null, last: last };
+    var open = !last ||
+      !!(state.lessonProgress && state.lessonProgress.id === next) ||
+      !!(state.quiz && state.quiz.after === last && state.quiz.passed) ||
+      reviewsCover(state, lessonIds(last), today);
+    return { mode: open ? 'lesson' : 'quiz', lesson: next, last: last };
+  }
+
+  var QUIZ_SIZE = 10;
+
+  /*
+    Éléments du test rapide, dans le désordre : toute la dernière leçon, complétée jusqu'à 10
+    par des éléments plus anciens. D'abord ceux qui ont été ratés (au test rapide précédent
+    ou à la dernière révision), puis les moins avancés dans le calendrier.
+    Le test rapide ne modifie jamais les éléments : le calendrier et « acquis » l'ignorent.
+  */
+  function quizItems(ids, items, missed, random) {
+    function weight(id) {
+      var last = lastReview(items[id]);
+      return missed.indexOf(id) !== -1 || (last && !last.ok) ? -1 : items[id].stage;
+    }
+    function shuffled(list) {
+      return list.map(function (id) { return { id: id, r: random() }; })
+        .sort(function (a, b) { return a.r - b.r; }).map(function (x) { return x.id; });
+    }
+    var older = shuffled(Object.keys(items).filter(function (id) { return ids.indexOf(id) === -1; }))
+      .sort(function (a, b) { return weight(a) - weight(b); });
+    return shuffled(ids.concat(older.slice(0, Math.max(0, QUIZ_SIZE - ids.length))));
+  }
+
+  function lessonsOn(lessonsDone, day) {
+    return Object.keys(lessonsDone).filter(function (id) { return lessonsDone[id] === day; }).length;
   }
 
   /*
@@ -147,7 +191,7 @@
     INTERVALS: INTERVALS, localDate: localDate, addDays: addDays, daysBetween: daysBetween,
     newItem: newItem, review: review, isDue: isDue, dueIds: dueIds, decision: decision,
     isSolid: isSolid, isProducible: isProducible, canDoStatus: canDoStatus,
-    nextLesson: nextLesson, planAfterTest: planAfterTest, pickTransforms: pickTransforms
+    nextLesson: nextLesson, lastLesson: lastLesson, nextUp: nextUp, quizItems: quizItems, lessonsOn: lessonsOn, pickTransforms: pickTransforms
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SRS = api;

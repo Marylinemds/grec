@@ -16,7 +16,7 @@ Nothing is coded yet. This document has three parts: **1. Plan**, **2. Screens**
 - **Tests**: the review schedule, the 80% rule, answer checking and the "green" rule are pure functions in `js/srs.js` / `js/compare.js`, with automated tests (`tests/`) run with Node, plus a `tests/test.html` page as a fallback.
 
 ### Order of learning
-1. Alphabet lessons 1 → 6, one per session.
+1. Alphabet lessons 1 → 6, as many per day as wanted (quick test between them).
 2. Final reading test (can be taken any time after lesson 6; can be retaken).
 3. Dialogue 1 « Στο καφενείο ».
 4. After that, sessions are review only (+ « Je transforme une phrase » while some are left), until you add lessons.
@@ -25,9 +25,12 @@ Nothing is coded yet. This document has three parts: **1. Plan**, **2. Screens**
 1. **Test à froid** – every item due today (oldest first), no hints. For each item: French (+ audio for single words) → you produce the Greek **from memory**:
    - *typed* (default): checked automatically (see rules below), or
    - *spoken* (« Je réponds à voix haute »): you say it, then play the audio and the Greek appears; you judge yourself: « Juste » / « Raté ».
-2. **The 80% rule** – score = correct first attempts ÷ items tested.
-   - ≥ 80%, or nothing due → new lesson.
-   - < 80% → « Séance de révision » : no new items today; you re-study the missed items (see the answer, listen, retype until correct).
+2. **Quick test** (no daily limit on lessons) – before each new lesson: all the items of the last lesson plus weaker older ones, 10 at most, from memory, in random order.
+   - ≥ 80% on the first try → the next lesson opens at once.
+   - < 80% → mistakes are corrected, then the test can be retaken immediately.
+   - Skipped when today's reviews already contained the whole last lesson with ≥ 80%.
+   - It never changes the review schedule, Progrès or the « 7 days apart » rule.
+   - From the 3rd lesson of the day, one discreet line shows how many reviews are planned tomorrow.
 3. **New lesson** (if allowed) – alphabet lesson or dialogue (detailed in Screens).
 4. **Missed items** from step 1 come back once more at the end, until produced correctly (does not change the schedule).
 5. **Je transforme une phrase** (after the first dialogue) – up to 3 a day. French variant of a known line with one word changed; you write it in Greek from memory. Only learned words and forms, prepared and checked answers, usual correction rounds. Offered once the line and the new word were both recalled in a cold test. Right first time → done; otherwise it returns another day. Never part of the reviews, the 80% rule or Progrès.

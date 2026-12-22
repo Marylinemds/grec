@@ -7,5 +7,4 @@
 - Grammar notes in their own place (accusative, verbs), once several dialogues use them.
 - Audio read by a real person, or a more natural voice (Google Cloud Chirp 3 HD, needs an account), if JOY proves limited.
 - Speech recognition to check spoken answers (v1: self-judged on purpose).
-- Allow a second new lesson on the same day if wanted (v1: one new lesson per day).
 - Sync progress between phone and computer without manual export/import (needs a storage service; outside v1's "no server").

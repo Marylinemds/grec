@@ -25,7 +25,7 @@ window.GREC = {
     'content/dialogues/01-kafeneio.js'
   ],
 
-  // Ordre des nouvelles leçons, une par séance.
+  // Ordre des nouvelles leçons (un test rapide avant chacune).
   course: ['alpha-1', 'alpha-2', 'alpha-3', 'alpha-4', 'alpha-5', 'alpha-6', 'dlg-1'],
 
   // Page « Progrès ». Un élément devient vert quand chacun de ses éléments

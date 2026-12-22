@@ -10,11 +10,11 @@
       onboarded: false,
       items: {},          // id → élément de révision (voir srs.js)
       lessonsDone: {},    // id de leçon → date
-      newLessonOn: null,  // date de la dernière nouvelle leçon
       days: {},           // date → { tested, correct } du test à froid
       finalTest: { passedOn: null, attempts: [] },
       transforms: {},     // « Je transforme une phrase » : id → [{ d, ok }], premières réponses
       settings: { voiceURI: null, rate: 0.85, answerMode: 'type' },
+      quiz: null,         // test rapide après une leçon : { after, passed, ex, missed }
       session: null,        // séance du jour en cours (pour reprendre)
       lessonProgress: null  // leçon commencée et pas finie (pour reprendre)
     };
