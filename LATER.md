@@ -8,4 +8,5 @@
 - Speech recognition to check spoken answers (v1: self-judged on purpose).
 - Optional on-screen Greek keyboard, if the device keyboard is a problem.
 - Allow a second new lesson on the same day if wanted (v1: one new lesson per day).
+- Sync progress between phone and computer without manual export/import (needs a storage service; outside v1's "no server").
 - Faster start on devices without a Greek voice (v1 waits up to 2 s for the voice list).
