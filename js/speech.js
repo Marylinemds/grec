@@ -25,23 +25,52 @@
     });
   }
 
-  function voice() {
-    var v = voices.filter(function (x) { return x.voiceURI === settings.voiceURI; })[0];
+  function voice(uri) {
+    uri = uri || settings.voiceURI;
+    var v = voices.filter(function (x) { return x.voiceURI === uri; })[0];
     return v || voices.filter(function (x) { return x.localService; })[0] || voices[0] || null;
   }
 
+  /*
+    Éviter que le début du son soit coupé :
+    - on n'interrompt que si quelque chose joue vraiment, puis on laisse une courte pause ;
+    - si rien n'a joué depuis un moment, une courte amorce silencieuse « réveille » la sortie audio
+      (téléphone, écouteurs Bluetooth) avant le vrai mot.
+  */
+  var GAP_MS = 150;
+  var SLEEP_MS = 3000;
+  var lastEnd = 0;
+  var token = 0;
+
   function speak(text, opts) {
     opts = opts || {};
+    var mine = ++token;
     return new Promise(function (resolve) {
       if (!synth || !voices.length) { resolve(false); return; }
-      synth.cancel();
-      var u = new SpeechSynthesisUtterance(text);
-      u.lang = 'el-GR';
-      u.voice = voice();
-      u.rate = opts.rate || settings.rate;
-      u.onend = function () { resolve(true); };
-      u.onerror = function () { resolve(false); };
-      synth.speak(u);
+      var busy = synth.speaking || synth.pending;
+      if (busy) synth.cancel();
+      // Sans attente quand rien ne joue : sur iPhone, le premier son doit partir directement du toucher.
+      function start() {
+        if (mine !== token) { resolve(false); return; }   // un autre son a été demandé entre-temps
+        if (synth.paused) synth.resume();
+        var v = voice(opts.voiceURI);
+        if (Date.now() - lastEnd > SLEEP_MS) {
+          var warm = new SpeechSynthesisUtterance(',');
+          warm.lang = 'el-GR';
+          warm.voice = v;
+          warm.volume = 0;
+          synth.speak(warm);
+        }
+        var u = new SpeechSynthesisUtterance(text);
+        u.lang = 'el-GR';
+        u.voice = v;
+        u.rate = opts.rate || settings.rate;
+        u.onend = function () { lastEnd = Date.now(); resolve(true); };
+        u.onerror = function () { lastEnd = Date.now(); resolve(false); };
+        api.lastSent = { text: text, voice: v ? v.name : '', lang: v ? v.lang : u.lang, rate: u.rate };
+        synth.speak(u);
+      }
+      if (busy) setTimeout(start, GAP_MS); else start();
     });
   }
 
@@ -52,14 +81,16 @@
     }, Promise.resolve());
   }
 
-  root.Speech = {
+  var api = root.Speech = {
+    lastSent: null,
     init: init,
     available: function () { return voices.length > 0; },
     supported: function () { return !!synth; },
     voices: function () { return voices.slice(); },
+    current: function () { var v = voice(); return v ? v.voiceURI : null; },
     configure: function (s) { settings.voiceURI = s.voiceURI; settings.rate = s.rate; },
     speak: speak,
     speakAll: speakAll,
-    stop: function () { if (synth) synth.cancel(); }
+    stop: function () { token++; if (synth) synth.cancel(); }
   };
 })(this);

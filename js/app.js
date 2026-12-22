@@ -128,15 +128,23 @@
     if (Speech.available()) Speech.speak(text, rate ? { rate: rate } : null);
   }
 
+  var SLOW = 0.6;
+
+  // Bouton d'écoute, suivi d'un bouton « Lent » (sauf opts.noSlow).
   function playBtn(text, label, opts) {
     opts = opts || {};
-    var b = h('button', { class: 'play' + (opts.mini ? ' mini' : ''), type: 'button', 'aria-label': 'Écouter' },
-              label || '▶ Écouter');
-    b.addEventListener('click', function () {
-      if (!Speech.available()) { b.textContent = 'Pas de voix grecque sur cet appareil'; return; }
-      Speech.speak(text, opts.rate ? { rate: opts.rate } : null);
-    });
-    return b;
+    function btn(lbl, rate, aria, extra) {
+      var b = h('button', { class: 'play' + (opts.mini ? ' mini' : '') + (extra || ''), type: 'button', 'aria-label': aria }, lbl);
+      b.addEventListener('click', function () {
+        if (!Speech.available()) { b.textContent = 'Pas de voix grecque sur cet appareil'; return; }
+        Speech.speak(text, { rate: rate || opts.rate, voiceURI: opts.voiceURI });
+        if (opts.onPlay) opts.onPlay();
+      });
+      return b;
+    }
+    var main = btn(label || '▶ Écouter', null, 'Écouter');
+    if (opts.noSlow || !Speech.available()) return main;
+    return h('span', { class: 'audio' }, main, btn('Lent', SLOW, 'Écouter lentement', ' slow'));
   }
 
   function dots(n, cur) {
@@ -386,7 +394,7 @@
     add(card, [
       o.who ? h('div', { class: 'speaker' }, o.who) : null,
       o.fr ? h('p', { class: 'prompt' }, o.fr) : null,
-      o.dictation ? h('div', { class: 'row' }, playBtn(o.audio, '▶ Écouter'), playBtn(o.audio, '▶ Lentement', { rate: 0.6 })) : null,
+      o.dictation ? playBtn(o.audio, '▶ Écouter') : null,
       o.wordAudio ? playBtn(o.audio, '▶ Écouter le mot', { mini: true }) : null,
       field.wrap, check, out]);
     if (o.dictation) say(o.audio);
@@ -1155,11 +1163,32 @@
     var msg = h('p', { class: 'small-text', role: 'status' });
     var voiceBlock;
     if (Speech.available()) {
-      var sel = h('select', { style: 'width:100%;font:inherit;padding:10px;border-radius:10px;margin-top:6px' },
-        Speech.voices().map(function (v) {
-          return h('option', { value: v.voiceURI, selected: v.voiceURI === st.settings.voiceURI }, v.name + ' (' + v.lang + ')');
-        }));
-      sel.addEventListener('change', function () { st.settings.voiceURI = sel.value; Speech.configure(st.settings); save(); });
+      var diag = h('p', { class: 'small-text muted diag', role: 'status' });
+      var showSent = function () {
+        var d = Speech.lastSent;
+        if (!d) return;
+        var codes = Array.from(d.text).map(function (c) { return 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0'); }).join(' ');
+        diag.textContent = 'Envoyé : « ' + d.text + ' » (' + codes + ') · voix : ' + d.voice + ' (' + d.lang + ') · vitesse ' + Math.round(d.rate * 100) + ' %';
+      };
+      var list = h('ul', { class: 'list voices' });
+      var renderVoices = function () {
+        list.innerHTML = '';
+        var used = Speech.current();
+        Speech.voices().forEach(function (v) {
+          var on = v.voiceURI === used;
+          add(list, h('li', { class: 'voice-row' + (on ? ' chosen' : '') },
+            h('div', { class: 'grow' },
+              h('div', null, h('strong', null, v.name), on ? h('span', { class: 'tag' }, ' ✓ utilisée') : null),
+              h('div', { class: 'muted small-text' }, v.lang + ' · ' + (v.localService ? 'sur l’appareil (hors ligne)' : 'en ligne'))),
+            h('div', { class: 'voice-btns' },
+              playBtn('νότα', '▶ νότα', { mini: true, noSlow: true, voiceURI: v.voiceURI, onPlay: function () { setTimeout(showSent, 50); } }),
+              playBtn('μπότα', '▶ μπότα', { mini: true, noSlow: true, voiceURI: v.voiceURI, onPlay: function () { setTimeout(showSent, 50); } }),
+              on ? null : h('button', { class: 'mini-choose', type: 'button', onclick: function () {
+                st.settings.voiceURI = v.voiceURI; Speech.configure(st.settings); save(); renderVoices();
+              } }, 'Choisir'))));
+        });
+      };
+      renderVoices();
       var rateLabel = h('span', null, Math.round(st.settings.rate * 100) + ' %');
       var rate = h('input', { type: 'range', min: '0.6', max: '1.1', step: '0.05', value: String(st.settings.rate), style: 'width:100%' });
       rate.addEventListener('input', function () {
@@ -1167,7 +1196,9 @@
         rateLabel.textContent = Math.round(st.settings.rate * 100) + ' %';
         Speech.configure(st.settings); save();
       });
-      voiceBlock = [h('label', null, 'Voix grecque'), sel,
+      voiceBlock = [
+        h('p', null, plural(Speech.voices().length, 'voix grecque sur cet appareil', 'voix grecques sur cet appareil') + '. Écoutez « νότα » (n) et « μπότα » (b, une botte) avec chacune, et choisissez la plus claire.'),
+        list, diag,
         h('p', { style: 'margin-top:14px' }, 'Vitesse : ', rateLabel), rate,
         playBtn('Καλημέρα! Τι θα πάρετε;', '▶ Tester la voix')];
     } else {
