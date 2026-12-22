@@ -10,6 +10,8 @@ css/style.css         design
 fonts/                GFS Didot (SIL Open Font License)
 js/srs.js             review schedule, 80 % rule, "acquis" rule (pure functions)
 js/compare.js         answer checking: accents, final sigma, variants, common mistakes
+js/rounds.js          correction rounds: mistakes come back hidden until all correct; only the first try counts
+js/keyboard.js        on-screen Greek keyboard
 js/storage.js         saving on the device, export / import
 js/speech.js          Greek voice of the device
 js/app.js             screens

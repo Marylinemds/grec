@@ -14,7 +14,9 @@
       days: {},           // date → { tested, correct } du test à froid
       finalTest: { passedOn: null, attempts: [] },
       sentences: [],      // { d, el, fr }
-      settings: { voiceURI: null, rate: 0.85, answerMode: 'type' }
+      settings: { voiceURI: null, rate: 0.85, answerMode: 'type' },
+      session: null,        // séance du jour en cours (pour reprendre)
+      lessonProgress: null  // leçon commencée et pas finie (pour reprendre)
     };
   }
 
@@ -59,5 +61,7 @@
     });
   }
 
-  root.Storage = { load: load, save: save, defaults: defaults, exportFile: exportFile, importFile: importFile };
+  var api = { load: load, save: save, defaults: defaults, merge: merge, exportFile: exportFile, importFile: importFile };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Storage = api;
 })(this);

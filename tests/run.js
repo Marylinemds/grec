@@ -281,5 +281,154 @@ test('aucun mot du test final n’apparaît dans les leçons', function () {
   G.finalTest.reading.concat(G.finalTest.dictation).forEach(function (w) { assert.ok(!all[w.el], w.el); });
 });
 
+var R = require('../js/rounds.js');
+var K = require('../js/keyboard.js');
+var ST = require('../js/storage.js');
+
+console.log('\nTours de correction');
+
+function play(s, answers) { answers.forEach(function (ok) { s = R.answer(s, ok); }); return s; }
+
+test('tout juste au premier tour → terminé', function () {
+  var s = play(R.create(['a', 'b', 'c']), [true, true, true]);
+  assert.strictEqual(R.current(s), null);
+  assert.deepStrictEqual(R.firstScore(s), { tested: 3, correct: 3 });
+});
+test('les erreurs reviennent seules, dans l’ordre, au tour suivant', function () {
+  var s = play(R.create(['a', 'b', 'c', 'd']), [false, true, false, true]);
+  assert.strictEqual(s.round, 2);
+  assert.deepStrictEqual(s.queue, ['a', 'c']);
+  assert.deepStrictEqual(R.current(s), { type: 'item', id: 'a', retry: true, left: 2 });
+});
+test('on recommence jusqu’à ce que tout soit juste', function () {
+  var s = play(R.create(['a', 'b']), [false, false]);   // tour 1
+  s = play(s, [true, false]);                             // tour 2 : b encore faux
+  assert.deepStrictEqual(s.queue, ['b']);
+  assert.strictEqual(R.current(s).type, 'pause');
+  s = R.pauseDone(s);
+  s = play(s, [false]);                                   // tour 3 : encore faux
+  assert.strictEqual(R.current(s).type, 'pause');         // pause à nouveau
+  s = play(R.pauseDone(s), [true]);
+  assert.strictEqual(R.current(s), null);
+});
+test('seule la première réponse compte', function () {
+  var s = play(R.create(['a', 'b']), [false, true]);
+  s = play(R.pauseDone(s), [true]);
+  assert.deepStrictEqual(s.first, { a: false, b: true });
+  assert.deepStrictEqual(R.firstScore(s), { tested: 2, correct: 1 });
+});
+test('pas de pause au premier tour, même avec un seul élément', function () {
+  assert.strictEqual(R.current(R.create(['a'])).type, 'item');
+});
+test('pause : un autre élément, de préférence réussi', function () {
+  var s = play(R.create(['a', 'b', 'c']), [true, false, true]);
+  var p = R.pauseCandidate(s, 'b');
+  assert.ok(p === 'a' || p === 'c');
+  assert.strictEqual(R.pauseCandidate(R.create(['x']), 'x'), null);
+});
+test('l’état se sauvegarde et se recharge (JSON) sans perte', function () {
+  var s = play(R.create(['a', 'b', 'c']), [false, true]);
+  var back = JSON.parse(JSON.stringify(s));
+  assert.deepStrictEqual(R.current(back), R.current(s));
+  assert.deepStrictEqual(play(back, [true, true]), play(s, [true, true]));
+});
+test('exercice vide → terminé tout de suite', function () { assert.strictEqual(R.current(R.create([])), null); });
+test('raté au test à froid puis juste en reprise : revient quand même demain', function () {
+  var item = S.newItem('2027-01-01');
+  var s = play(R.create(['x']), [false]);
+  // Le premier tour est enregistré dans le calendrier, pas la reprise.
+  item = S.review(item, s.first.x, '2027-01-02');
+  s = play(R.pauseDone(s), [true]);
+  assert.strictEqual(item.due, '2027-01-03');
+  assert.strictEqual(item.history.length, 1);
+});
+
+console.log('\nClavier grec');
+
+function typeKeys(keys, init) {
+  var s = init || { value: '', start: 0, end: 0, shift: 'off', dead: null };
+  keys.forEach(function (k) { s = K.apply(s, k); });
+  return s;
+}
+test('lettres simples', function () { assert.strictEqual(typeKeys(['κ', 'α', 'φ', 'ε', 'ς']).value, 'καφες'); });
+test('΄ puis voyelle → voyelle accentuée, pour les 7 voyelles', function () {
+  var out = ['α', 'ε', 'η', 'ι', 'ο', 'υ', 'ω'].map(function (v) { return typeKeys(['ACCENT', v]).value; });
+  assert.deepStrictEqual(out, ['ά', 'έ', 'ή', 'ί', 'ό', 'ύ', 'ώ']);
+});
+test('΄ puis consonne → consonne seule, accent oublié', function () {
+  var s = typeKeys(['ACCENT', 'κ']);
+  assert.strictEqual(s.value, 'κ'); assert.strictEqual(s.dead, null);
+});
+test('΄ deux fois → annulé', function () { assert.strictEqual(typeKeys(['ACCENT', 'ACCENT', 'α']).value, 'α'); });
+test('⇧ + ΄ (¨) puis ι / υ → ϊ ϋ', function () {
+  assert.strictEqual(typeKeys(['SHIFT', 'ACCENT', 'ι']).value, 'ϊ');
+  assert.strictEqual(typeKeys(['SHIFT', 'ACCENT', 'υ']).value, 'ϋ');
+});
+test('⇧ : une seule majuscule', function () { assert.strictEqual(typeKeys(['SHIFT', 'ε', 'ν']).value, 'Εν'); });
+test('⇧ deux fois : majuscules verrouillées, trois fois : retour', function () {
+  assert.strictEqual(typeKeys(['SHIFT', 'SHIFT', 'κ', 'α', 'ι']).value, 'ΚΑΙ');
+  assert.strictEqual(typeKeys(['SHIFT', 'SHIFT', 'SHIFT', 'κ']).value, 'κ');
+});
+test('majuscule accentuée : ⇧ ΄ donne ¨, donc ΄ puis ⇧ puis voyelle', function () {
+  assert.strictEqual(typeKeys(['ACCENT', 'SHIFT', 'ε']).value, 'Έ');
+});
+test('ς en majuscule → Σ', function () { assert.strictEqual(typeKeys(['SHIFT', 'ς']).value, 'Σ'); });
+test('insertion à l’endroit du curseur', function () {
+  var s = typeKeys(['ε'], { value: 'καφς', start: 3, end: 3 });
+  assert.strictEqual(s.value, 'καφες'); assert.strictEqual(s.start, 4);
+});
+test('une lettre remplace la sélection', function () {
+  var s = typeKeys(['ο'], { value: 'καφές', start: 1, end: 2 });
+  assert.strictEqual(s.value, 'κοφές');
+});
+test('⌫ efface avant le curseur, ou la sélection, ou annule un accent en attente', function () {
+  assert.strictEqual(typeKeys(['BACK'], { value: 'καφές', start: 2, end: 2 }).value, 'κφές');
+  assert.strictEqual(typeKeys(['BACK'], { value: 'καφές', start: 1, end: 3 }).value, 'κές');
+  assert.strictEqual(typeKeys(['BACK'], { value: '', start: 0, end: 0 }).value, '');
+  var s = typeKeys(['ACCENT', 'BACK'], { value: 'κ', start: 1, end: 1 });
+  assert.strictEqual(s.value, 'κ'); assert.strictEqual(s.dead, null);
+});
+test('espace et ponctuation, dont le ; grec', function () {
+  assert.strictEqual(typeKeys(['τ', 'ι', 'SPACE', 'κ', 'ι', ';']).value, 'τι κι;');
+});
+test('disposition : 24 lettres, ς, ΄, ⇧, ⌫, espace, ; , . !', function () {
+  var keys = [].concat.apply([], K.ROWS);
+  var letters = keys.filter(function (k) { return /^[α-ω]$/.test(k) && k !== 'ς'; });
+  assert.strictEqual(letters.length, 24);
+  ['ς', 'ACCENT', 'SHIFT', 'BACK', 'SPACE', ';', ',', '.', '!'].forEach(function (k) { assert.ok(keys.indexOf(k) !== -1, k); });
+});
+test('le clavier tapé passe la vérification des réponses', function () {
+  var s = typeKeys(['SHIFT', 'ε', 'ν', 'τ', 'ACCENT', 'α', 'ξ', 'ε', 'ι', ',', 'SPACE',
+                    'ε', 'ν', 'τ', 'ACCENT', 'α', 'ξ', 'ε', 'ι', '!']);
+  assert.strictEqual(s.value, 'Εντάξει, εντάξει!');
+  assert.ok(C.check(s.value + ' Ο καφές είναι κέρασμα.', line(5)).ok);
+});
+
+console.log('\nSauvegarde : une progression existante est gardée');
+
+test('une sauvegarde de la version précédente garde toute sa progression', function () {
+  var old = {
+    version: 1, onboarded: true,
+    items: { atomo: { stage: 2, due: '2027-01-11', learned: '2027-01-01', history: [{ d: '2027-01-02', ok: true }, { d: '2027-01-04', ok: true }] } },
+    lessonsDone: { 'alpha-1': '2027-01-01' }, newLessonOn: '2027-01-01',
+    days: { '2027-01-02': { tested: 5, correct: 4 } },
+    finalTest: { passedOn: null, attempts: [] },
+    sentences: [{ d: '2027-01-01', el: 'Μετά, κάτι.', fr: '' }],
+    settings: { voiceURI: 'x', rate: 0.8, answerMode: 'speak' }
+  };
+  var m = ST.merge(JSON.parse(JSON.stringify(old)));
+  ['version', 'onboarded', 'items', 'lessonsDone', 'newLessonOn', 'days', 'finalTest', 'sentences', 'settings'].forEach(function (k) {
+    assert.deepStrictEqual(m[k], old[k], k);
+  });
+  assert.strictEqual(m.session, null);
+  assert.strictEqual(m.lessonProgress, null);
+});
+test('une séance en cours sauvegardée se recharge', function () {
+  var sess = { day: '2027-01-05', phase: 'test', test: play(R.create(['a', 'b']), [false]), lessonId: null };
+  var m = ST.merge(JSON.parse(JSON.stringify({ version: 1, items: {}, session: sess, lessonProgress: { id: 'alpha-2', step: 2, ex: null } })));
+  assert.deepStrictEqual(m.session, sess);
+  assert.strictEqual(m.lessonProgress.step, 2);
+});
+
 console.log('\n' + passed + ' réussis, ' + failed + ' échoués\n');
 process.exit(failed ? 1 : 0);
