@@ -9,7 +9,7 @@ GREC.addLesson({
     'À partir d’aujourd’hui, plus d’aide de prononciation écrite : écoutez l’audio.'
   ],
   letters: [
-    { upper: 'Λ', lower: 'λ', name: 'λάμδα', sound: 'l', note: 'Un **l**, comme en français.', example: 'λεμόνι' },
+    { upper: 'Λ', lower: 'λ', name: 'λάμδα', sound: 'l', note: 'Un **l**, comme en français. Devant un ι sans accent + une autre voyelle, « li » se fond en un seul son, proche du « ll » espagnol traditionnel : **ήλιος**. Mais pas dans **βιβλίο**, où le ί est accentué.', example: 'λεμόνι' },
     { upper: 'Π', lower: 'π', name: 'πι', sound: 'p', note: 'Un **p**, sans souffle.', example: 'πόλη' },
     { upper: 'Σ', lower: 'σ ς', name: 'σίγμα', sound: 's', note: 'Un **s**. Devant β, γ, δ, μ, ρ, il se prononce plutôt « z » : κόσμος = [KOzmos].', example: 'φίλος' },
     { upper: 'Δ', lower: 'δ', name: 'δέλτα', sound: 'dh', note: 'Comme le d espagnol de « nada », ou le *th* anglais de « this ». La langue touche légèrement les dents.', example: 'δελφίνι' },

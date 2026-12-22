@@ -12,7 +12,7 @@ GREC.addLesson({
     { upper: 'Η', lower: 'η', name: 'ήτα', sound: 'i', note: 'Un **i**, pas un h ni un n.', example: 'μηχανή' },
     { upper: 'Ρ', lower: 'ρ', name: 'ρο', sound: 'r', note: 'Un **r** roulé simple, comme le r espagnol de « pero ».', example: 'ώρα' },
     { upper: 'Υ', lower: 'υ', name: 'ύψιλον', sound: 'i', note: 'Encore un **i**. La minuscule est arrondie en bas.', example: 'νύχτα' },
-    { upper: 'Χ', lower: 'χ', name: 'χι', sound: 'kh', note: 'Comme la jota espagnole de « jamón ». Plus doux devant è et i, comme dans l’allemand « ich ».', example: 'χάος' },
+    { upper: 'Χ', lower: 'χ', name: 'χι', sound: 'kh', note: 'Comme la jota espagnole de « jamón ». Plus doux devant è et i, comme dans l’allemand « ich » : **ψυχή** [psiKHI].', example: 'χάος' },
     { upper: 'Ω', lower: 'ω', name: 'ωμέγα', sound: 'o', note: 'Un **o**, exactement le même son que ο.', example: 'ώρα' }
   ],
   handwriting: 'η a une longue jambe droite qui descend sous la ligne. ρ se trace en commençant par le bas. ω est un w tout rond. β monte au-dessus de la ligne et descend en dessous.',

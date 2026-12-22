@@ -8,7 +8,7 @@ GREC.addLesson({
     'Une lettre double se prononce simple : θάλασσα = [THAlasa].'
   ],
   letters: [
-    { upper: 'Γ', lower: 'γ', name: 'γάμμα', sound: 'gh / y', note: 'Devant a, o, ou ou une consonne : le g espagnol de « lago », « agua » (un g doux, sans contact). Devant è et i : le **y** de « yo ».', example: 'γάλα' },
+    { upper: 'Γ', lower: 'γ', name: 'γάμμα', sound: 'gh / y', note: 'Devant a, o, ou ou une consonne : le g espagnol de « lago », « agua » (un g doux, sans contact). Devant è et i : le **y** de « yo », comme dans **γη** [yi].', example: 'γάλα' },
     { upper: 'Θ', lower: 'θ', name: 'θήτα', sound: 'th', note: 'Le z espagnol (d’Espagne) de « zapato », le *th* anglais de « think ».', example: 'θάλασσα' },
     { upper: 'Ξ', lower: 'ξ', name: 'ξι', sound: 'ks', note: 'Une seule lettre pour **ks**.', example: 'ξένος' },
     { upper: 'Ψ', lower: 'ψ', name: 'ψι', sound: 'ps', note: 'Une seule lettre pour **ps**, même en début de mot.', example: 'ψωμί' },
