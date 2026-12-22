@@ -123,7 +123,7 @@ test('une seule nouvelle leçon par jour', function () {
   assert.strictEqual(S.planAfterTest(st, G.course, '2027-01-01').mode, 'doneToday');
 });
 
-test('parcours terminé : révision et phrase seulement', function () {
+test('parcours terminé : révision seulement', function () {
   var done = {}; G.course.forEach(function (id) { done[id] = '2027-01-01'; });
   assert.strictEqual(S.planAfterTest({ lessonsDone: done }, G.course, '2027-02-01').mode, 'finished');
 });
@@ -275,10 +275,95 @@ test('les éléments « je sais » existent tous', function () {
     (c.items || []).forEach(function (id) { assert.ok(ids[id], c.id + ' : ' + id); });
   });
 });
-test('aucun mot du test final n’apparaît dans les leçons', function () {
+test('lecture du test final : des mots jamais vus dans les leçons', function () {
   var all = {};
   G.course.forEach(function (id) { (G.lessons[id].words || []).forEach(function (w) { all[w.el] = true; }); });
-  G.finalTest.reading.concat(G.finalTest.dictation).forEach(function (w) { assert.ok(!all[w.el], w.el); });
+  G.finalTest.reading.forEach(function (w) { assert.ok(!all[w.el], w.el); });
+});
+test('dictée du test final : uniquement des mots à garder de l’alphabet', function () {
+  var kept = {};
+  G.course.forEach(function (id) {
+    if (G.lessons[id].type === 'alphabet') G.lessons[id].words.forEach(function (w) { if (w.keep) kept[w.el] = true; });
+  });
+  G.finalTest.dictation.forEach(function (w) { assert.ok(kept[w.el], w.el); });
+});
+
+console.log('\nJe transforme une phrase');
+
+function wordsOf(text) { return C.basic(text).split(' '); }
+// Chaque leçon qui a des phrases à transformer, avec ce qui est appris jusqu'à elle comprise.
+function eachTransform(fn) {
+  var known = {}, forms = {}, n = 0;
+  G.course.forEach(function (lid) {
+    var l = G.lessons[lid];
+    (l.words || []).forEach(function (w) { if (w.keep) { known[w.id] = w.el; forms[C.basic(w.el)] = true; } });
+    (l.lines || []).forEach(function (x) {
+      known[x.id] = C.reference(x);
+      wordsOf(C.reference(x)).forEach(function (w) { forms[w] = true; });
+    });
+    (l.transforms || []).forEach(function (t) { n++; fn(t, known, forms); });
+  });
+  return n;
+}
+test('uniquement des mots et des formes déjà appris', function () {
+  var n = eachTransform(function (t, known, forms) {
+    wordsOf(C.reference(t)).forEach(function (w) { assert.ok(forms[w], t.id + ' : « ' + w + ' » n’est pas encore appris'); });
+  });
+  assert.strictEqual(n, 8);
+});
+test('un seul mot change, et c’est celui annoncé', function () {
+  eachTransform(function (t, known) {
+    assert.ok(known[t.from] && known[t.uses], t.id + ' : « from » ou « uses » inconnu');
+    var a = wordsOf(known[t.from]), b = wordsOf(C.reference(t));
+    assert.strictEqual(a.length, b.length, t.id);
+    var diff = b.map(function (w, i) { return w === a[i] ? null : a[i] + '>' + w; }).filter(Boolean);
+    assert.strictEqual(diff.join(), C.basic(t.swap[0]) + '>' + C.basic(t.swap[1]), t.id);
+    assert.ok(wordsOf(known[t.uses]).indexOf(C.basic(t.swap[1])) !== -1, t.id + ' : « uses » n’apprend pas ce mot');
+    assert.strictEqual(t.fr.split('**').length, 3, t.id + ' : un seul passage en gras');
+  });
+});
+test('chaque réponse acceptée est juste ; la réplique de départ ne l’est pas', function () {
+  eachTransform(function (t, known) {
+    C.candidates(t).forEach(function (c) {
+      var r = C.check(c, t);
+      assert.ok(r.ok && r.level === 'exact', t.id + ' : ' + c);
+    });
+    assert.ok(!C.check(known[t.from], t).ok, t.id);
+    assert.ok(!C.check('', t).ok, t.id);
+  });
+});
+test('erreurs expliquées : « μόνο καφές », « ο γάλα », τότε au lieu de μετά', function () {
+  var T = {}; eachTransform(function (t) { T[t.id] = t; });
+  [['kaf-t6', 'Τότε… μόνο καφές!', 'καφέ'], ['kaf-t5', 'Δύο ευρώ. Και ο γάλα είναι δωρεάν.', 'γάλα'],
+   ['kaf-t4', 'Ευχαριστώ πολύ! Τότε… και ένα γλυκό;', 'μετά']].forEach(function (x) {
+    var r = C.check(x[1], T[x[0]]);
+    assert.ok(!r.ok && r.messages.join().indexOf(x[2]) !== -1, x[0]);
+  });
+});
+test('aucune phrase transformée ne peut entrer dans les révisions', function () {
+  var ids = {};
+  eachTransform(function (t, known) { assert.ok(!known[t.id] && !ids[t.id], t.id); ids[t.id] = true; });
+  G.canDo.forEach(function (c) { (c.items || []).forEach(function (id) { assert.ok(!ids[id], id); }); });
+});
+
+var TL = [{ id: 't1', from: 'a', uses: 'x' }, { id: 't2', from: 'a', uses: 'y' }, { id: 't3', from: 'b', uses: 'x' }, { id: 't4', from: 'b', uses: 'y' }];
+function seen(ok) { return { history: [{ d: '2027-01-01', ok: ok }] }; }
+var ALL = { a: seen(true), b: seen(true), x: seen(true), y: seen(true) };
+function pick(items, log, day) { return S.pickTransforms(TL, items, log, day || '2027-01-02', 3); }
+test('rien tant que la réplique et le mot n’ont pas été retrouvés au test à froid', function () {
+  assert.deepStrictEqual(pick({}, {}), []);
+  assert.deepStrictEqual(pick({ a: S.newItem('2027-01-02'), x: seen(true) }, {}), []);
+  assert.deepStrictEqual(pick({ a: seen(false), x: seen(true) }, {}), []);
+  assert.deepStrictEqual(pick({ a: seen(true), x: seen(true), y: seen(false) }, {}), ['t1']);
+});
+test('trois au plus par jour, dans l’ordre', function () {
+  assert.deepStrictEqual(pick(ALL, {}), ['t1', 't2', 't3']);
+  var log = { t1: [{ d: '2027-01-02', ok: true }], t2: [{ d: '2027-01-02', ok: false }] };
+  assert.deepStrictEqual(pick(ALL, log), ['t3']);
+});
+test('réussie : terminée ; ratée : elle revient un autre jour, en premier', function () {
+  var log = { t1: [{ d: '2027-01-02', ok: true }], t3: [{ d: '2027-01-02', ok: false }] };
+  assert.deepStrictEqual(pick(ALL, log, '2027-01-03'), ['t3', 't2', 't4']);
 });
 
 var R = require('../js/rounds.js');
@@ -406,7 +491,7 @@ test('le clavier tapé passe la vérification des réponses', function () {
 
 console.log('\nSauvegarde : une progression existante est gardée');
 
-test('une sauvegarde de la version précédente garde toute sa progression', function () {
+test('phrases vraies effacées, tout le reste de la progression est gardé', function () {
   var old = {
     version: 1, onboarded: true,
     items: { atomo: { stage: 2, due: '2027-01-11', learned: '2027-01-01', history: [{ d: '2027-01-02', ok: true }, { d: '2027-01-04', ok: true }] } },
@@ -417,9 +502,11 @@ test('une sauvegarde de la version précédente garde toute sa progression', fun
     settings: { voiceURI: 'x', rate: 0.8, answerMode: 'speak' }
   };
   var m = ST.merge(JSON.parse(JSON.stringify(old)));
-  ['version', 'onboarded', 'items', 'lessonsDone', 'newLessonOn', 'days', 'finalTest', 'sentences', 'settings'].forEach(function (k) {
+  ['version', 'onboarded', 'items', 'lessonsDone', 'newLessonOn', 'days', 'finalTest', 'settings'].forEach(function (k) {
     assert.deepStrictEqual(m[k], old[k], k);
   });
+  assert.strictEqual(m.sentences, undefined);
+  assert.deepStrictEqual(m.transforms, {});
   assert.strictEqual(m.session, null);
   assert.strictEqual(m.lessonProgress, null);
 });

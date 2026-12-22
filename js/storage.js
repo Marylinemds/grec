@@ -13,7 +13,7 @@
       newLessonOn: null,  // date de la dernière nouvelle leçon
       days: {},           // date → { tested, correct } du test à froid
       finalTest: { passedOn: null, attempts: [] },
-      sentences: [],      // { d, el, fr }
+      transforms: {},     // « Je transforme une phrase » : id → [{ d, ok }], premières réponses
       settings: { voiceURI: null, rate: 0.85, answerMode: 'type' },
       session: null,        // séance du jour en cours (pour reprendre)
       lessonProgress: null  // leçon commencée et pas finie (pour reprendre)
@@ -33,8 +33,13 @@
   }
 
   function load() {
-    try { return merge(JSON.parse(localStorage.getItem(KEY))); }
-    catch (e) { return defaults(); }
+    try {
+      var data = JSON.parse(localStorage.getItem(KEY));
+      var state = merge(data);
+      // Anciennes « phrases vraies », jamais corrigées : effacées de l'appareil. Le reste est gardé.
+      if (data && data.sentences !== undefined) save(state);
+      return state;
+    } catch (e) { return defaults(); }
   }
 
   function save(state) {

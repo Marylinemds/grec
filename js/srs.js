@@ -124,11 +124,30 @@
     return { decision: d, mode: mode, lesson: mode === 'lesson' ? next : null };
   }
 
+  /*
+    « Je transforme une phrase » : quoi proposer aujourd'hui.
+    Seulement si la réplique de départ et le nouveau mot ont été retrouvés de mémoire
+    au dernier test à froid. Réussie du premier coup : terminée. Sinon elle revient un autre jour,
+    avant les nouvelles. Au plus « max » par jour.
+  */
+  function pickTransforms(list, items, log, today, max) {
+    function tries(t) { return log[t.id] || []; }
+    function on(t) { return tries(t).some(function (x) { return x.d === today; }); }
+    var ready = list.filter(function (t) {
+      return !on(t) && !tries(t).some(function (x) { return x.ok; }) &&
+        isProducible(items[t.from]) && isProducible(items[t.uses]);
+    });
+    var again = ready.filter(function (t) { return tries(t).length; });
+    var fresh = ready.filter(function (t) { return !tries(t).length; });
+    return again.concat(fresh).slice(0, Math.max(0, max - list.filter(on).length))
+      .map(function (t) { return t.id; });
+  }
+
   var api = {
     INTERVALS: INTERVALS, localDate: localDate, addDays: addDays, daysBetween: daysBetween,
     newItem: newItem, review: review, isDue: isDue, dueIds: dueIds, decision: decision,
     isSolid: isSolid, isProducible: isProducible, canDoStatus: canDoStatus,
-    nextLesson: nextLesson, planAfterTest: planAfterTest
+    nextLesson: nextLesson, planAfterTest: planAfterTest, pickTransforms: pickTransforms
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SRS = api;

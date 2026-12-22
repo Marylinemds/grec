@@ -1,5 +1,6 @@
 # LATER — ideas outside version 1
 
+- Free sentences, from about 50 mastered sentences: write your own sentences, saved only after they have been corrected.
 - More dialogues on the planned themes: travel, neighbours, village life, music, traditions, Greek mythology in simple modern Greek.
 - Install as an app on the phone (home-screen icon). Offline use is done.
 - Spelling points not covered in v1: diaeresis (ϊ, ΐ), γγ, τσ / τζ, γι + vowel (γιαγιά), σ pronounced z.

@@ -9,6 +9,13 @@
   sans accents ni ponctuation, en minuscules, ς remplacé par σ.
     contains    : l’erreur est présente si la réponse contient ce texte ;
     notContains : l’erreur est présente si la réponse ne contient pas ce texte.
+
+  « transforms » (« Je transforme une phrase ») : une réplique connue, avec UN SEUL mot changé.
+  N’utiliser que des mots et des formes déjà appris (node tests/run.js le vérifie).
+    from : la réplique de départ ;  swap : [mot de départ, nouveau mot] ;
+    uses : l’élément de révision qui a appris le nouveau mot ;
+    fr   : la consigne, avec le mot changé en **gras** ;  parts, traps : comme ci-dessus.
+  Elles sont proposées dans l’ordre de la liste, et n’entrent pas dans les révisions.
 */
 GREC.addLesson({
   id: 'dlg-1',
@@ -58,6 +65,66 @@ GREC.addLesson({
       parts: [['Ευχαριστώ πολύ!', 'Ευχαριστώ πάρα πολύ!'],
               ['Τότε… και ένα γλυκό;', 'Τότε… και ένα επιδόρπιο;']],
       fr: 'Merci beaucoup ! Alors… et un dessert ?' }
+  ],
+  transforms: [
+    { id: 'kaf-t1', from: 'kaf-3', swap: ['Δύο', 'Ένα'], uses: 'kaf-6',
+      fr: '**Un** euro. Et l’eau est gratuite.',
+      parts: [['Ένα ευρώ.'], ['Και το νερό είναι δωρεάν.', 'Και το νερό είναι τζάμπα.']],
+      traps: [
+        { contains: ' ενασ ', message: 'ευρώ est neutre, comme γλυκό : **ένα** ευρώ.' },
+        { contains: ' εναν ', message: 'ευρώ est neutre, comme γλυκό : **ένα** ευρώ.' },
+        { notContains: 'και', message: 'Le français dit « **Et** l’eau… » : n’oubliez pas **Και**.' }
+      ] },
+    { id: 'kaf-t2', from: 'kaf-4', swap: ['νερό', 'ψωμί'], uses: 'psomi',
+      fr: 'Alors… juste **du pain** !',
+      parts: [['Τότε… μόνο ψωμί!', 'Μόνο ψωμί, τότε!']],
+      traps: [
+        { contains: ' το ψωμι ', message: '« du pain » se dit sans article : μόνο **ψωμί**.' }
+      ] },
+    { id: 'kaf-t3', from: 'kaf-5', swap: ['κέρασμα', 'δωρεάν'], uses: 'kaf-3',
+      fr: 'D’accord, d’accord ! Le café est **gratuit**.',
+      parts: [['Εντάξει, εντάξει!'], ['Ο καφές είναι δωρεάν.', 'Ο καφές είναι τζάμπα.']],
+      traps: [
+        { contains: ' κερασμα ', message: 'κέρασμα = offert par la maison. Ici, « gratuit » : **δωρεάν**.' },
+        { notContains: 'ενταξει ενταξει', message: 'Le français dit deux fois « D’accord » : **Εντάξει, εντάξει!**' },
+        { contains: ' ο καφε ', message: 'Ici le café est le sujet : **ο καφές**, avec son -ς.' }
+      ] },
+    { id: 'kaf-t4', from: 'kaf-6', swap: ['Τότε', 'Μετά'], uses: 'meta',
+      fr: 'Merci beaucoup ! **Après**… et un dessert ?',
+      parts: [['Ευχαριστώ πολύ!', 'Ευχαριστώ πάρα πολύ!'],
+              ['Μετά… και ένα γλυκό;', 'Μετά… και ένα επιδόρπιο;', 'Ύστερα… και ένα γλυκό;', 'Έπειτα… και ένα γλυκό;']],
+      traps: [
+        { contains: ' τοτε ', message: 'τότε = alors. Ici, « après » : **μετά**.' }
+      ] },
+    { id: 'kaf-t5', from: 'kaf-3', swap: ['νερό', 'γάλα'], uses: 'gala',
+      fr: 'Deux euros. Et **le lait** est gratuit.',
+      parts: [['Δύο ευρώ.', 'Δυο ευρώ.'], ['Και το γάλα είναι δωρεάν.', 'Και το γάλα είναι τζάμπα.']],
+      traps: [
+        { contains: ' ο γαλα ', message: 'γάλα est neutre, comme νερό : **το** γάλα.' },
+        { contains: ' η γαλα ', message: 'γάλα est neutre, comme νερό : **το** γάλα.' },
+        { notContains: 'και', message: 'Le français dit « **Et** le lait… » : n’oubliez pas **Και**.' }
+      ] },
+    { id: 'kaf-t6', from: 'kaf-4', swap: ['νερό', 'καφέ'], uses: 'kaf-2',
+      fr: 'Alors… juste **du café** !',
+      parts: [['Τότε… μόνο καφέ!', 'Μόνο καφέ, τότε!']],
+      traps: [
+        { contains: ' καφεσ ', message: 'Comme dans « έναν ελληνικό καφέ », c’est le complément : **καφέ**, sans -ς.' },
+        { contains: ' εναν ', message: '« du café », pas « un café » : μόνο **καφέ**, sans έναν.' }
+      ] },
+    { id: 'kaf-t7', from: 'kaf-3', swap: ['δωρεάν', 'κέρασμα'], uses: 'kaf-5',
+      fr: 'Deux euros. Et l’eau est **offerte**.',
+      parts: [['Δύο ευρώ.', 'Δυο ευρώ.'], ['Και το νερό είναι κέρασμα.', 'Και το νερό είναι κερασμένο.']],
+      traps: [
+        { contains: ' δωρεαν ', message: 'δωρεάν = gratuit. Ici, « offerte » par la maison : **κέρασμα**.' },
+        { contains: ' κερασμενοσ ', message: 'νερό est neutre : **κερασμένο**, ou simplement **κέρασμα**.' },
+        { notContains: 'και', message: 'Le français dit « **Et** l’eau… » : n’oubliez pas **Και**.' }
+      ] },
+    { id: 'kaf-t8', from: 'kaf-4', swap: ['Τότε', 'Αύριο'], uses: 'avrio',
+      fr: '**Demain**… juste de l’eau !',
+      parts: [['Αύριο… μόνο νερό!', 'Μόνο νερό, αύριο!']],
+      traps: [
+        { contains: ' τοτε ', message: 'τότε = alors. Ici, « demain » : **αύριο**.' }
+      ] }
   ],
   notes: [
     '**Καλημέρα** = καλή (bonne) + μέρα (journée). Le matin et jusqu’en début d’après-midi ; ensuite **καλησπέρα**. Καλός a la même famille que *calligraphie* (« belle écriture »).',

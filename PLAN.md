@@ -19,7 +19,7 @@ Nothing is coded yet. This document has three parts: **1. Plan**, **2. Screens**
 1. Alphabet lessons 1 → 6, one per session.
 2. Final reading test (can be taken any time after lesson 6; can be retaken).
 3. Dialogue 1 « Στο καφενείο ».
-4. After that, sessions are review only + true sentence, until you add lessons.
+4. After that, sessions are review only (+ « Je transforme une phrase » while some are left), until you add lessons.
 
 ### A session, step by step
 1. **Test à froid** – every item due today (oldest first), no hints. For each item: French (+ audio for single words) → you produce the Greek **from memory**:
@@ -30,10 +30,7 @@ Nothing is coded yet. This document has three parts: **1. Plan**, **2. Screens**
    - < 80% → « Séance de révision » : no new items today; you re-study the missed items (see the answer, listen, retype until correct).
 3. **New lesson** (if allowed) – alphabet lesson or dialogue (detailed in Screens).
 4. **Missed items** from step 1 come back once more at the end, until produced correctly (does not change the schedule).
-5. **Ma phrase vraie** – you write one true sentence about your life in Greek (even 2–3 words; mixing allowed), with an optional field « ce que je voulais dire » in French. Button « Copier pour Claude » copies:
-   > Je débute en grec moderne (je suis francophone). Voici une phrase vraie sur ma vie, écrite de mémoire : « … » (je voulais dire : « … »). Corrige-la (orthographe, accents, grammaire, naturel), explique brièvement mes erreurs en français, et donne-moi la version qu'un Grec dirait naturellement.
-
-   Sentences are kept in your saved data (and in exports).
+5. **Je transforme une phrase** (after the first dialogue) – up to 3 a day. French variant of a known line with one word changed; you write it in Greek from memory. Only learned words and forms, prepared and checked answers, usual correction rounds. Offered once the line and the new word were both recalled in a cold test. Right first time → done; otherwise it returns another day. Never part of the reviews, the 80% rule or Progrès.
 
 ### Review schedule
 - Intervals: **1, 3, 7, 21, 60 days**, then every 60 days.
@@ -85,10 +82,10 @@ All mobile first: one column, large touch targets, cream background, deep blue i
    3. *Répéter*: line by line: ▶, repeat aloud (shadowing), self-judge.
    4. *Produire*: French → you type the Greek, repeat until correct.
    5. The 6 lines enter the schedule. Tomorrow's cold test = translating the dialogue back from French.
-6. **Ma phrase vraie**: text area (Greek), optional French field, « Copier pour Claude », « Terminer la séance ».
+6. **Je transforme une phrase**: French sentence with the changed word in bold, Greek field, usual correction.
 7. **Test final « Je sais lire le grec »**:
    - Part 1 *Lire*: 8 unseen words; read aloud, ▶, self-judge.
-   - Part 2 *Dictée*: 8 unseen words, audio only (repeatable, slow option); type them.
+   - Part 2 *Dictée*: 8 words already learned in the alphabet lessons, audio only (repeatable, slow option); type them.
    - Pass: at least 7/8 in each part. Retake allowed any time. Needs a Greek voice (clear message otherwise).
 8. **Progrès** (as described above).
 9. **Leçons**: list of all lessons; completed ones can be re-read (reading doesn't affect the schedule).
@@ -216,10 +213,10 @@ Review: accents, capitals without accents (ΚΑΦΕΣ = καφές).
 | κέντρο | centre | [KÈndro] |
 | γκρι | gris | du français |
 
-### Final test (words never seen in lessons)
+### Final test (reading: words never seen in lessons; dictation: learned words)
 Part 1, read aloud: παραλία (plage) · κουζίνα (cuisine) · μπουκάλι (bouteille) · ξενοδοχείο (hôtel) · θησαυρός (trésor) · ψαράς (pêcheur) · ντολμάδες (feuilles de vigne farcies) · γκαράζ (garage)
 
-Part 2, dictation: πατάτα (pomme de terre) · τραπέζι (table) · θέμα (sujet, thème) · γάτα (chat) · λουλούδι (fleur) · μπαμπάς (papa) · ντουλάπα (armoire) · φαγητό (nourriture)
+Part 2, dictation: νύχτα · μηχανή · ψωμί · θάλασσα · ξένος · αύριο · ευχαριστώ · μπουζούκι
 
 Dictation rule (decided): **strict**. The word must be spelled exactly right: φαγιτό for φαγητό is **Raté**. Only a missing or misplaced accent stays a small mistake, as everywhere else in the app.
 

@@ -28,6 +28,11 @@ tests/run.js          automated tests
 tests/serve.js        local server for trying the app
 ```
 
+## Two rules for all content
+
+1. Never ask the user to write or say something they have not learned yet. (Reading unknown words aloud is fine: that is decoding, not recall.)
+2. Never add anything to the reviews that has not been corrected.
+
 ## Adding a lesson
 
 1. Copy an existing file in `content/` (for example `content/dialogues/01-kafeneio.js`) and change its text and `id`.
@@ -49,7 +54,7 @@ tools\voice\venv\Scripts\python -m pip install -r tools\requirements.txt
 
 JOY is licensed CC BY-NC 4.0: keep the credit in Réglages, and don't use the audio commercially.
 
-In a dialogue, `parts` holds the accepted answers: the first option of each part is the reference, the others are accepted variants. `traps` are common mistakes that get a specific explanation. The comment at the top of the dialogue file explains the format.
+In a dialogue, `parts` holds the accepted answers: the first option of each part is the reference, the others are accepted variants. `traps` are common mistakes that get a specific explanation. `transforms` holds the sentences for « Je transforme une phrase »: a known line with one word changed, using only words and forms already learned. The comment at the top of the dialogue file explains the format.
 
 ## Trying it on the computer
 
@@ -67,7 +72,7 @@ To test the schedule, add `?jour=2027-01-15` before the `#` in the address (for 
 node tests/run.js
 ```
 
-These cover the review schedule (1, 3, 7, 21, 60 days; a miss comes back the next day), the 80 % rule, the "green after two successes 7 days apart" rule, answer checking, variants and common mistakes, the strict dictation, and the course content: 24 letters, 5 kept words per lesson, final-test words that never appear in the lessons, and audio for every word and line.
+These cover the review schedule (1, 3, 7, 21, 60 days; a miss comes back the next day), the 80 % rule, the "green after two successes 7 days apart" rule, answer checking, variants and common mistakes, the strict dictation, and the course content: 24 letters, 5 kept words per lesson, final-test reading words that never appear in the lessons, dictation words that were all learned, sentences to transform (one word changed, only learned words), and audio for every word and line.
 
 ## Putting it on your phone (GitHub Pages)
 

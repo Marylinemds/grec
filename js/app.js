@@ -10,6 +10,7 @@
   var st;            // état sauvegardé (progression, séance en cours, leçon en cours)
   var today;         // date du jour « AAAA-MM-JJ »
   var SPEC = {};     // id → élément de révision (mot gardé ou réplique), pour la vérification
+  var TRANS = [];    // « Je transforme une phrase » : toutes les phrases, dans l'ordre du parcours
   var VIEW = {};     // id → { el, fr, … } pour tout ce qui peut être affiché (mots, répliques, test final)
   var app = document.getElementById('app');
 
@@ -36,6 +37,12 @@
   }
 
   function buildIndex() {
+    G.course.forEach(function (lid) {
+      (G.lessons[lid].transforms || []).forEach(function (t) {
+        TRANS.push(t);
+        VIEW[t.id] = { el: Compare.reference(t), fr: t.fr.replace(/\*\*/g, ''), transform: true };
+      });
+    });
     Object.keys(G.lessons).forEach(function (lid) {
       var l = G.lessons[lid];
       (l.words || []).forEach(function (w) {
@@ -220,7 +227,7 @@
           h('li', null, 'Moins de 80 % de réussite : la séance est une révision, sans nouveauté.'),
           h('li', null, 'Peu de choses nouvelles à la fois : environ 5 par séance.'),
           h('li', null, 'Une erreur revient, réponse cachée, jusqu’à ce qu’elle soit juste. Seule la première réponse compte pour vos progrès.'),
-          h('li', null, 'Vous terminez en écrivant une phrase vraie sur votre vie.'),
+          h('li', null, 'Après le premier dialogue, vous transformez des phrases connues, un seul mot à la fois.'),
           h('li', null, 'Le progrès, c’est ce que vous savez dire ou écrire seul. Pas de points ni de séries.'))),
       h('h2', null, 'Clavier'),
       keyboardHelp(),
@@ -250,7 +257,7 @@
     if (st.lessonsDone['alpha-6'] && !st.finalTest.passedOn) {
       finalCard = h('div', { class: 'card' },
         h('h3', null, 'Test final : « Je sais lire le grec »'),
-        h('p', null, 'Lire 8 mots inconnus et en écrire 8 sous la dictée.'),
+        h('p', null, 'Lire 8 mots inconnus, puis écrire 8 mots appris sous la dictée.'),
         h('a', { class: 'btn block', href: '#/test-final' }, 'Passer le test'));
     }
 
@@ -325,7 +332,7 @@
   function pauseCard(otherId, forId, cont) {
     var v = otherId && VIEW[otherId];
     if (!v) {
-      var ids = Object.keys(VIEW).filter(function (k) { return k !== forId && k.indexOf('ft') !== 0; });
+      var ids = Object.keys(VIEW).filter(function (k) { return k !== forId && k.indexOf('ft') !== 0 && !VIEW[k].transform; });
       v = VIEW[ids[(forId.length * 7) % ids.length]];
     }
     var btn = h('button', { class: 'primary block', onclick: cont }, 'Continuer');
@@ -488,7 +495,7 @@
     if (p === 'test') return phaseTest();
     if (p === 'after') return phaseAfter();
     if (p === 'lesson') return phaseLesson();
-    if (p === 'phrase') return phasePhrase();
+    if (p === 'transform' || p === 'phrase') return phaseTransform();   // « phrase » : séance d'une ancienne version
     return phaseEnd();
   }
 
@@ -542,7 +549,8 @@
         : plan.mode === 'doneToday'
           ? 'La leçon du jour est déjà faite.'
           : 'Toutes les leçons disponibles sont faites : aujourd’hui, révision seulement.'));
-      btn = h('button', { class: 'primary block', onclick: function () { setPhase('phrase'); } }, 'Écrire ma phrase vraie');
+      btn = h('button', { class: 'primary block', onclick: function () { setPhase('transform'); } },
+        transformsToday().length ? 'Je transforme une phrase' : 'Terminer la séance');
     }
     mount(h('h1', null, score.tested ? 'Bilan du test' : 'Séance du jour'), h('div', { class: 'card' }, lines, btn));
   }
@@ -553,7 +561,7 @@
       st.lessonProgress = { id: lesson.id, step: 0, ex: null };
       save();
     }
-    var done = function () { st.lessonProgress = null; setPhase('phrase'); };
+    var done = function () { st.lessonProgress = null; setPhase('transform'); };
     if (lesson.type === 'alphabet') runAlphabet(lesson, done);
     else runDialogue(lesson, done);
   }
@@ -565,58 +573,38 @@
     save();
   }
 
-  function phasePhrase() {
-    var field = greekField(true, 'Une phrase vraie, en grec. Même 2 ou 3 mots.');
-    var el = field.input;
-    var fr = h('input', { type: 'text', class: 'fr', placeholder: 'Ce que je voulais dire (facultatif, en français)' });
-    var msg = h('div', { class: 'muted small-text', role: 'status', style: 'margin-top:8px' });
-    mount(
-      h('h1', null, 'Ma phrase vraie'),
-      h('p', null, 'Écrivez de mémoire une phrase vraie sur votre vie. Mélanger avec du français est permis.'),
-      h('div', { class: 'card' },
-        field.wrap, fr,
-        h('button', { class: 'block', onclick: function () {
-          if (!el.value.trim()) { msg.textContent = 'Écrivez d’abord votre phrase.'; return; }
-          var text = claudeText(el.value.trim(), fr.value.trim());
-          copy(text).then(function (ok) {
-            msg.innerHTML = '';
-            if (ok) { msg.textContent = 'Copié. Collez-le dans Claude.'; return; }
-            var t = h('textarea', { class: 'fr', readonly: true, rows: 6 });
-            t.value = text;
-            add(msg, ['La copie automatique a échoué. Sélectionnez ce texte et copiez-le :', t]);
-            t.focus(); t.select();
-          });
-        } }, 'Copier pour Claude'),
-        msg),
-      h('button', { class: 'primary block', onclick: function () {
-        if (el.value.trim()) { st.sentences.push({ d: today, el: el.value.trim(), fr: fr.value.trim() }); }
-        setPhase('fin');
-      } }, 'Terminer la séance'));
-    focusSoon(el);
-  }
+  /* ---------- « Je transforme une phrase » ---------- */
 
-  function claudeText(el, fr) {
-    return 'Je débute en grec moderne (je suis francophone). Voici une phrase vraie sur ma vie, écrite de mémoire : « ' +
-      el + ' »' + (fr ? ' (je voulais dire : « ' + fr + ' »)' : '') +
-      '. Corrige-la (orthographe, accents, grammaire, naturel), explique brièvement mes erreurs en français, ' +
-      'et donne-moi la version qu’un Grec dirait naturellement.';
-  }
+  function transformsToday() { return SRS.pickTransforms(TRANS, st.items, st.transforms, today, 3); }
 
-  function copy(text) {
-    if (navigator.clipboard && window.isSecureContext) {
-      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallbackCopy(text); });
-    }
-    return Promise.resolve(fallbackCopy(text));
-  }
-  function fallbackCopy(text) {
-    var t = h('textarea', { style: 'position:fixed;opacity:0' });
-    t.value = text;
-    document.body.appendChild(t);
-    t.select();
-    var ok = false;
-    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-    t.remove();
-    return ok;
+  // Phrases préparées et corrigées dans le contenu. Elles n'entrent pas dans les révisions
+  // et ne comptent ni dans les 80 % ni dans les progrès.
+  function phaseTransform() {
+    var byId = {};
+    TRANS.forEach(function (t) { byId[t.id] = t; });
+    if (!st.session.transform) { st.session.transform = Rounds.create(transformsToday()); save(); }
+    var s = st.session.transform;
+    s.queue = s.queue.filter(function (id) { return byId[id]; });
+    if (!s.items.length) return setPhase('fin');
+    runExercise({
+      get: function () { return st.session.transform; },
+      set: function (n) { st.session.transform = n; save(); },
+      head: function () {
+        return [h('h1', null, 'Je transforme une phrase'),
+          h('p', { class: 'muted small-text' }, 'Une phrase que vous connaissez, avec un seul mot changé (en gras). Écrivez-la en grec, de mémoire.')];
+      },
+      item: function (id, retry, onAnswer, next) {
+        var t = byId[id];
+        var spec = { id: id, kind: 'line', parts: t.parts, traps: t.traps };
+        return typedCard({ spec: spec, fr: md(t.fr), audio: Compare.reference(t) }, onAnswer, next);
+      },
+      onFirst: function (id, ok) {
+        (st.transforms[id] = st.transforms[id] || []).push({ d: today, ok: ok });
+        save();
+      },
+      done: function () { setPhase('fin'); },
+      stop: 'Arrêter ici et reprendre plus tard'
+    });
   }
 
   function phaseEnd() {
@@ -1025,7 +1013,7 @@
         st.finalTest.passedOn ? h('p', { class: 'milestone' }, '✓ Réussi le ' + fmtDate(st.finalTest.passedOn)) : null,
         h('div', { class: 'card' },
           h('p', null, h('strong', null, 'Partie 1 : '), 'lire à voix haute ' + T.reading.length + ' mots jamais vus, puis vérifier avec l’audio.'),
-          h('p', null, h('strong', null, 'Partie 2 : '), 'écrire ' + T.dictation.length + ' mots sous la dictée. Orthographe exacte ; seul un accent oublié est toléré.'),
+          h('p', null, h('strong', null, 'Partie 2 : '), 'écrire ' + T.dictation.length + ' mots déjà appris, sous la dictée. Orthographe exacte ; seul un accent oublié est toléré.'),
           h('p', null, 'Réussite : au moins ' + T.pass + ' / 8 du premier coup dans chaque partie. Les erreurs sont ensuite reprises, pour s’entraîner.'),
           h('p', { class: 'muted small-text' }, 'Si vous quittez le test en cours, il recommencera depuis le début.')),
         h('button', { class: 'primary block', onclick: reading }, 'Commencer'));
@@ -1117,16 +1105,7 @@
           h('span', { class: 'grow' }, c.text), h('span', { class: 'tag' }, tag));
       }))),
       h('p', { class: 'muted small-text' }, 'Un élément devient vert après deux réussites de mémoire à au moins 7 jours d’écart, sans raté depuis.'),
-      h('p', { class: 'small-text' }, 'Niveau : ' + G.level + '.'),
-      st.sentences.length ? [
-        h('h2', null, 'Mes phrases vraies'),
-        h('div', { class: 'card' }, h('ul', { class: 'list' }, st.sentences.slice().reverse().map(function (s) {
-          return h('li', null, h('div', { class: 'grow' },
-            h('div', { class: 'gr', style: 'font-size:1.25rem' }, s.el),
-            s.fr ? h('div', { class: 'muted small-text' }, s.fr) : null),
-            h('span', { class: 'tag' }, fmtDate(s.d)));
-        })))
-      ] : null);
+      h('p', { class: 'small-text' }, 'Niveau : ' + G.level + '.'));
   }
 
   /* ---------- Réglages ---------- */

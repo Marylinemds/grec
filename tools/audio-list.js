@@ -23,7 +23,7 @@ function texts(G) {
     var l = G.lessons[id];
     (l.letters || []).forEach(function (x) { put(x.example); });
     (l.words || []).forEach(function (w) { put(w.el); });
-    (l.lines || []).forEach(function (x) { put(C.reference(x)); });
+    (l.lines || []).concat(l.transforms || []).forEach(function (x) { put(C.reference(x)); });
   });
   if (G.finalTest) G.finalTest.reading.concat(G.finalTest.dictation).forEach(function (w) { put(w.el); });
   return out;
