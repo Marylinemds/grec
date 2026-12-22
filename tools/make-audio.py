@@ -27,8 +27,9 @@ SPEEDS = {'n': 1.1, 'l': 1.7}             # normal, lent (plus grand = plus lent
 CARRIER_WORD = 'Η επόμενη λέξη είναι, '
 CARRIER_LINE = 'Η επόμενη φράση είναι, '
 TAKES = 24
-# Prononciation imposée quand la leçon l'annonce : [LAmba], [KÈndro].
-FORCED = {'λάμπα': '[[lˈamba]]', 'κέντρο': '[[cˈendro]]'}
+# Prononciation imposée : quand la leçon l'annonce ([LAmba], [KÈndro]), ou quand JOY exagère
+# (Τόκιο sonnait « totso »). Changer une ligne ici régénère seulement ce mot.
+FORCED = {'λάμπα': '[[lˈamba]]', 'κέντρο': '[[cˈendro]]', 'Τόκιο': '[[tˈokio]]'}
 sys.stdout.reconfigure(encoding='utf-8')
 
 
@@ -61,7 +62,7 @@ def base(text):
     """Nom lisible + empreinte du texte exact : un texte modifié donne un nouveau fichier."""
     plain = ''.join(c for c in unicodedata.normalize('NFD', text.lower()) if not unicodedata.combining(c))
     slug = '-'.join(''.join(LATIN.get(c, ' ') for c in plain).split())[:32].strip('-')
-    return slug + '-' + hashlib.sha256((RECIPE + '|' + text).encode()).hexdigest()[:8]
+    return slug + '-' + hashlib.sha256((RECIPE + '|' + text + FORCED.get(text, '')).encode()).hexdigest()[:8]
 
 
 def voicing(a, rate):
