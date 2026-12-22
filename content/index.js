@@ -22,11 +22,17 @@ window.GREC = {
     'content/alphabet/05.js',
     'content/alphabet/06.js',
     'content/final-test.js',
-    'content/dialogues/01-kafeneio.js'
+    'content/dialogues/01-kafeneio.js',
+    'content/dialogues/02-pos-se-lene.js',
+    'content/dialogues/03-apo-pou-eisai.js',
+    'content/dialogues/04-milas-ellinika.js',
+    'content/dialogues/05-i-oikogeneia-mou.js',
+    'content/dialogues/06-ti-douleia-kaneis.js'
   ],
 
   // Ordre des nouvelles leçons (un test rapide avant chacune).
-  course: ['alpha-1', 'alpha-2', 'alpha-3', 'alpha-4', 'alpha-5', 'alpha-6', 'dlg-1'],
+  course: ['alpha-1', 'alpha-2', 'alpha-3', 'alpha-4', 'alpha-5', 'alpha-6',
+           'dlg-1', 'dlg-2', 'dlg-3', 'dlg-4', 'dlg-5', 'dlg-6'],
 
   // Page « Progrès ». Un élément devient vert quand chacun de ses éléments
   // de révision a deux rappels réussis à au moins 7 jours d'écart, sans raté après.
@@ -42,6 +48,10 @@ window.GREC = {
               'byra', 'bouzouki', 'ntomata', 'garsoni', 'antio'] },
     { id: 'saluer', text: 'Je sais saluer, remercier et dire d’accord', items: ['kaf-1', 'kaf-5', 'kaf-6'] },
     { id: 'commander', text: 'Je sais commander au café', items: ['kaf-2', 'kaf-4', 'kaf-6'] },
-    { id: 'prix', text: 'Je sais demander un prix et comprendre la réponse', items: ['kaf-2', 'kaf-3'] }
+    { id: 'prix', text: 'Je sais demander un prix et comprendre la réponse', items: ['kaf-2', 'kaf-3'] },
+    { id: 'presenter', text: 'Je sais me présenter et dire d’où je viens', items: ['nom-1', 'nom-2', 'nom-5', 'pou-1', 'pou-2'] },
+    { id: 'langues', text: 'Je sais dire quelles langues je parle, et que je ne comprends pas', items: ['mil-1', 'mil-2', 'mil-4', 'mil-6'] },
+    { id: 'famille', text: 'Je sais parler de ma famille', items: ['oik-1', 'oik-2', 'oik-3'] },
+    { id: 'metier', text: 'Je sais parler de mon travail', items: ['dou-1', 'dou-2', 'dou-5'] }
   ]
 };

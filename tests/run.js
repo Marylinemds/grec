@@ -137,7 +137,7 @@ test('test rapide réussi → leçon suivante, et seulement pour cette leçon-l�
   st.lessonsDone['alpha-2'] = D1;   // le même test réussi n'ouvre pas la suivante
   assert.strictEqual(up(st, D1).mode, 'quiz');
 });
-test('7 leçons le même jour : aucune limite, un test rapide avant chacune', function () {
+test('tout le parcours le même jour : aucune limite, un test rapide avant chacune', function () {
   var st = fresh(), modes = [];
   G.course.forEach(function (lid) {
     var u = up(st, D1); modes.push(u.mode);
@@ -145,7 +145,7 @@ test('7 leçons le même jour : aucune limite, un test rapide avant chacune', fu
     assert.strictEqual(u.mode + ' ' + u.lesson, 'lesson ' + lid);
     learnt(st, lid, D1);
   });
-  assert.strictEqual(modes.join(), 'lesson,quiz,quiz,quiz,quiz,quiz,quiz');
+  assert.strictEqual(modes.join(), G.course.map(function (_, i) { return i ? 'quiz' : 'lesson'; }).join());
   assert.strictEqual(up(st, D1).mode, 'finished');
 });
 test('leçon déjà commencée : elle reste ouverte', function () {
@@ -373,7 +373,7 @@ test('uniquement des mots et des formes déjà appris', function () {
   var n = eachTransform(function (t, known, forms) {
     wordsOf(C.reference(t)).forEach(function (w) { assert.ok(forms[w], t.id + ' : « ' + w + ' » n’est pas encore appris'); });
   });
-  assert.strictEqual(n, 8);
+  assert.strictEqual(n, 28);
 });
 test('un seul mot change, et c’est celui annoncé', function () {
   eachTransform(function (t, known) {
@@ -395,6 +395,27 @@ test('chaque réponse acceptée est juste ; la réplique de départ ne l’est p
     assert.ok(!C.check(known[t.from], t).ok, t.id);
     assert.ok(!C.check('', t).ok, t.id);
   });
+});
+test('dialogues : chaque réponse acceptée est juste, et aucune erreur expliquée ne la contredit', function () {
+  G.course.forEach(function (lid) {
+    var l = G.lessons[lid];
+    (l.lines || []).concat(l.transforms || []).forEach(function (x) {
+      C.candidates(x).forEach(function (c) {
+        assert.ok(C.check(c, x).level === 'exact', x.id + ' : ' + c);
+        assert.ok(C.check(C.stripAccents(c), x).ok, x.id + ' sans accents : ' + c);
+        var bad = ' ' + C.loose(c) + ' ';
+        (x.traps || []).forEach(function (t) {
+          var hit = t.contains ? bad.indexOf(t.contains) !== -1 : bad.indexOf(' ' + t.notContains + ' ') === -1;
+          assert.ok(!hit, x.id + ' : « ' + t.message + ' » contredit « ' + c + ' »');
+        });
+      });
+      assert.ok(!/[A-Za-z]/.test(C.candidates(x).join('')), x.id + ' : lettre latine');
+    });
+  });
+});
+test('σ’ ένα : apostrophe sans accents → petite faute, sans remarque sur le ς', function () {
+  var r = C.check('Ειμαι δασκαλα. Δουλευω σ\' ενα σχολειο', G.lessons['dlg-6'].lines[1]);
+  assert.ok(r.ok && r.accent && !r.sigma);
 });
 test('erreurs expliquées : « μόνο καφές », « ο γάλα », τότε au lieu de μετά', function () {
   var T = {}; eachTransform(function (t) { T[t.id] = t; });

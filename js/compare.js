@@ -178,10 +178,10 @@
     }
     for (i = 0; i < cands.length; i++) {
       cb = basic(cands[i]);
-      if (stripAccents(uSig) === stripAccents(cb)) {
+      if (stripAccents(uSig) === stripAccents(fixFinalSigma(cb))) {   // cb peut contenir « σ’ » (σ’ ένα)
         res.ok = true; res.level = 'small'; res.accent = true; res.matched = cands[i];
         res.variant = cands[i] !== ref && cands[i] !== (spec.article ? spec.article + ' ' + ref : null);
-        res.sigma = uSig !== u;
+        res.sigma = stripAccents(u) !== stripAccents(cb);
         res.expected = accentMarks(uSig, cands[i]);
         return res;
       }

@@ -43,6 +43,8 @@ tests/serve.js        local server for trying the app
    ```
 4. Run `node tests/run.js`. It fails if any word or line has no audio.
 
+The voice varies a little each time. For dialogues 2 to 6, unclear recordings were redone several times and the clearest one was kept, so do not delete existing files in `audio/` without a reason.
+
 The voice (JOY, a Piper model) runs on the computer, with no account or cost. It lives in `tools/voice/`, which is not in git. On a new computer with Python 3.12, set it up once; the first run then downloads the model (61 MB):
 
 ```powershell
