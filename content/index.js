@@ -1,0 +1,45 @@
+/*
+  Contenu du cours — séparé du code.
+
+  Pour ajouter une leçon :
+    1. créer son fichier dans content/ (copier un fichier existant comme modèle) ;
+    2. ajouter son chemin dans GREC.files ci-dessous ;
+    3. ajouter son id dans GREC.course, à la place voulue.
+*/
+window.GREC = {
+  lessons: {},
+  finalTest: null,
+  addLesson: function (lesson) { this.lessons[lesson.id] = lesson; },
+
+  // Fichiers de contenu à charger.
+  files: [
+    'content/alphabet/01.js',
+    'content/alphabet/02.js',
+    'content/alphabet/03.js',
+    'content/alphabet/04.js',
+    'content/alphabet/05.js',
+    'content/alphabet/06.js',
+    'content/final-test.js',
+    'content/dialogues/01-kafeneio.js'
+  ],
+
+  // Ordre des nouvelles leçons, une par séance.
+  course: ['alpha-1', 'alpha-2', 'alpha-3', 'alpha-4', 'alpha-5', 'alpha-6', 'dlg-1'],
+
+  // Page « Progrès ». Un élément devient vert quand chacun de ses éléments
+  // de révision a deux rappels réussis à au moins 7 jours d'écart, sans raté après.
+  level: 'A1 (début) — estimation personnelle, pas un résultat officiel',
+  canDo: [
+    { id: 'lire', text: 'Je sais lire le grec', milestone: 'finalTest' },
+    { id: 'mots', text: 'Je sais écrire de mémoire une trentaine de mots courants',
+      items: ['atomo', 'moketa', 'nota', 'meta', 'kati',
+              'ora', 'nychta', 'taverna', 'michani', 'chaos',
+              'kafes', 'filos', 'nisi', 'spiti', 'ilios',
+              'thalassa', 'psomi', 'gala', 'zachari', 'xenos',
+              'mousiki', 'kai', 'einai', 'efcharisto', 'avrio',
+              'byra', 'bouzouki', 'ntomata', 'garsoni', 'antio'] },
+    { id: 'saluer', text: 'Je sais saluer, remercier et dire d’accord', items: ['kaf-1', 'kaf-5', 'kaf-6'] },
+    { id: 'commander', text: 'Je sais commander au café', items: ['kaf-2', 'kaf-4', 'kaf-6'] },
+    { id: 'prix', text: 'Je sais demander un prix et comprendre la réponse', items: ['kaf-2', 'kaf-3'] }
+  ]
+};

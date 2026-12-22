@@ -1,0 +1,285 @@
+/* Tests : node tests/run.js */
+'use strict';
+var assert = require('assert');
+var path = require('path');
+var fs = require('fs');
+var vm = require('vm');
+var S = require('../js/srs.js');
+var C = require('../js/compare.js');
+
+var passed = 0, failed = 0;
+function test(name, fn) {
+  try { fn(); passed++; console.log('  ok  ' + name); }
+  catch (e) { failed++; console.log('  ÉCHEC  ' + name + '\n        ' + e.message); }
+}
+
+// Charge le vrai contenu du cours, comme le navigateur.
+var sandbox = { window: {} };
+vm.createContext(sandbox);
+var root = path.join(__dirname, '..');
+vm.runInContext(fs.readFileSync(path.join(root, 'content/index.js'), 'utf8'), sandbox);
+sandbox.GREC = sandbox.window.GREC;
+sandbox.GREC.files.forEach(function (f) {
+  vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), sandbox);
+});
+var G = sandbox.GREC;
+var dlg = G.lessons['dlg-1'];
+function line(n) { return dlg.lines[n - 1]; }
+function word(id) {
+  for (var k in G.lessons) {
+    var w = (G.lessons[k].words || []).filter(function (x) { return x.id === id; })[0];
+    if (w) return w;
+  }
+  throw new Error('mot inconnu ' + id);
+}
+
+console.log('\nCalendrier de révision');
+
+test('un élément appris aujourd’hui revient demain', function () {
+  var it = S.newItem('2027-01-01');
+  assert.strictEqual(it.due, '2027-01-02');
+});
+
+test('réussites successives : 1, 3, 7, 21, 60 jours, puis tous les 60 jours', function () {
+  var it = S.newItem('2027-01-01');
+  var day = it.due, gaps = [];
+  for (var k = 0; k < 6; k++) {
+    it = S.review(it, true, day);
+    gaps.push(S.daysBetween(day, it.due));
+    day = it.due;
+  }
+  assert.deepStrictEqual(gaps, [3, 7, 21, 60, 60, 60]);
+  // avec le jour d'apprentissage : 1, 3, 7, 21, 60
+});
+
+test('un raté fait revenir l’élément le lendemain, puis 3, 7… à nouveau', function () {
+  var it = S.newItem('2027-01-01');
+  it = S.review(it, true, '2027-01-02');   // → +3
+  it = S.review(it, true, '2027-01-05');   // → +7
+  it = S.review(it, false, '2027-01-12');  // raté
+  assert.strictEqual(it.due, '2027-01-13');
+  it = S.review(it, true, '2027-01-13');
+  assert.strictEqual(it.due, '2027-01-16');
+});
+
+test('un élément vu aujourd’hui n’est plus dû aujourd’hui', function () {
+  var it = S.review(S.newItem('2027-01-01'), false, '2027-01-02');
+  assert.strictEqual(S.isDue(it, '2027-01-02'), false);
+  assert.strictEqual(S.isDue(it, '2027-01-03'), true);
+});
+
+test('en retard : l’intervalle suivant compte depuis le jour de la réponse', function () {
+  var it = S.newItem('2027-01-01');            // dû le 02
+  it = S.review(it, true, '2027-01-10');      // répondu 8 jours plus tard
+  assert.strictEqual(it.due, '2027-01-13');
+});
+
+test('les éléments dus sont triés, les plus en retard d’abord', function () {
+  var items = {
+    b: { stage: 0, due: '2027-01-05', history: [] },
+    a: { stage: 0, due: '2027-01-03', history: [] },
+    c: { stage: 0, due: '2027-01-09', history: [] }
+  };
+  assert.deepStrictEqual(S.dueIds(items, '2027-01-06'), ['a', 'b']);
+});
+
+test('passage d’année et années bissextiles', function () {
+  assert.strictEqual(S.addDays('2027-12-31', 1), '2028-01-01');
+  assert.strictEqual(S.addDays('2028-02-28', 1), '2028-02-29');
+  assert.strictEqual(S.daysBetween('2027-12-25', '2028-01-04'), 10);
+});
+
+console.log('\nRègle des 80 %');
+
+test('rien à revoir → nouvelle leçon', function () { assert.ok(S.decision(0, 0).newAllowed); });
+test('4/5 = 80 % → nouvelle leçon', function () { assert.ok(S.decision(5, 4).newAllowed); });
+test('8/10 → nouvelle leçon', function () { assert.ok(S.decision(10, 8).newAllowed); });
+test('3/4 = 75 % → révision seulement', function () { assert.ok(!S.decision(4, 3).newAllowed); });
+test('7/9 = 78 % → révision seulement', function () { assert.ok(!S.decision(9, 7).newAllowed); });
+test('0/1 → révision seulement', function () { assert.ok(!S.decision(1, 0).newAllowed); });
+test('pourcentage arrondi affiché', function () { assert.strictEqual(S.decision(9, 7).percent, 78); });
+
+test('séance sous 80 % : pas de nouvelle leçon', function () {
+  var st = { days: { '2027-01-04': { tested: 5, correct: 3 } }, lessonsDone: { 'alpha-1': '2027-01-01' } };
+  var p = S.planAfterTest(st, G.course, '2027-01-04');
+  assert.strictEqual(p.mode, 'review');
+  assert.strictEqual(p.lesson, null);
+});
+
+test('séance à 80 % : la leçon suivante du parcours', function () {
+  var st = { days: { '2027-01-04': { tested: 5, correct: 4 } }, lessonsDone: { 'alpha-1': '2027-01-01' } };
+  var p = S.planAfterTest(st, G.course, '2027-01-04');
+  assert.strictEqual(p.mode, 'lesson');
+  assert.strictEqual(p.lesson, 'alpha-2');
+});
+
+test('premier jour (rien à revoir) : alphabet 1', function () {
+  var p = S.planAfterTest({}, G.course, '2027-01-01');
+  assert.strictEqual(p.lesson, 'alpha-1');
+});
+
+test('une seule nouvelle leçon par jour', function () {
+  var st = { lessonsDone: { 'alpha-1': '2027-01-01' }, newLessonOn: '2027-01-01' };
+  assert.strictEqual(S.planAfterTest(st, G.course, '2027-01-01').mode, 'doneToday');
+});
+
+test('parcours terminé : révision et phrase seulement', function () {
+  var done = {}; G.course.forEach(function (id) { done[id] = '2027-01-01'; });
+  assert.strictEqual(S.planAfterTest({ lessonsDone: done }, G.course, '2027-02-01').mode, 'finished');
+});
+
+test('le dialogue vient après l’alphabet 6', function () {
+  var done = {}; G.course.slice(0, 6).forEach(function (id) { done[id] = '2027-01-01'; });
+  assert.strictEqual(S.nextLesson(G.course, done), 'dlg-1');
+});
+
+console.log('\nProgrès : « acquis » = deux réussites à 7 jours d’écart, sans raté après');
+
+function hist(list) { return { history: list.map(function (x) { return { d: x[0], ok: x[1] }; }) }; }
+
+test('deux réussites à 3 jours d’écart → pas encore', function () {
+  assert.ok(!S.isSolid(hist([['2027-01-02', true], ['2027-01-05', true]])));
+});
+test('réussites les jours 2, 5 et 12 → acquis', function () {
+  assert.ok(S.isSolid(hist([['2027-01-02', true], ['2027-01-05', true], ['2027-01-12', true]])));
+});
+test('raté après les réussites → plus acquis', function () {
+  assert.ok(!S.isSolid(hist([['2027-01-02', true], ['2027-01-12', true], ['2027-02-02', false]])));
+});
+test('raté, puis deux nouvelles réussites à 7 jours → acquis', function () {
+  assert.ok(S.isSolid(hist([['2027-01-02', false], ['2027-01-03', true], ['2027-01-10', true]])));
+});
+test('jamais revu → pas acquis', function () { assert.ok(!S.isSolid(undefined)); });
+test('« je sais » vert seulement si tous ses éléments sont acquis', function () {
+  var good = hist([['2027-01-02', true], ['2027-01-09', true]]);
+  var weak = hist([['2027-01-02', true]]);
+  assert.deepStrictEqual(S.canDoStatus(['x', 'y'], { x: good, y: weak }), { solid: 1, total: 2, green: false });
+  assert.ok(S.canDoStatus(['x', 'y'], { x: good, y: good }).green);
+});
+
+console.log('\nVérification des réponses');
+
+function chk(ans, spec) { return C.check(ans, spec); }
+
+test('mot exact', function () {
+  var r = chk('καφές', word('kafes'));
+  assert.strictEqual(r.level, 'exact'); assert.ok(!r.variant);
+});
+test('avec l’article → juste, pas une variante', function () {
+  var r = chk('ο καφές', word('kafes'));
+  assert.strictEqual(r.level, 'exact'); assert.ok(!r.variant);
+});
+test('accent manquant → juste, petite faute signalée', function () {
+  var r = chk('θαλασσα', word('thalassa'));
+  assert.ok(r.ok); assert.strictEqual(r.level, 'small'); assert.ok(r.accent);
+  assert.ok(r.expected.some(function (s) { return s.cls === 'acc' && s.t === 'ά'; }));
+});
+test('accent mal placé → juste, petite faute', function () {
+  var r = chk('θαλάσσα', word('thalassa'));
+  assert.ok(r.ok); assert.ok(r.accent);
+});
+test('σ au lieu de ς en fin de mot → juste, petite faute', function () {
+  var r = chk('καφέσ', word('kafes'));
+  assert.ok(r.ok); assert.ok(r.sigma); assert.ok(!r.accent);
+});
+test('variante listée : μπίρα', function () {
+  var r = chk('μπίρα', word('byra'));
+  assert.strictEqual(r.level, 'exact'); assert.ok(r.variant);
+});
+test('variante listée : τομάτα', function () { assert.ok(chk('η τομάτα', word('ntomata')).variant); });
+test('faute d’orthographe → raté', function () {
+  var r = chk('ζάχαρι', word('zachari'));
+  assert.ok(!r.ok);
+  assert.ok(r.given.some(function (s) { return s.cls === 'bad' && s.t === 'ι'; }));
+});
+test('réponse vide → raté', function () { assert.ok(!chk('   ', word('kafes')).ok); });
+
+test('réplique exacte, ponctuation et majuscules ignorées', function () {
+  assert.strictEqual(chk('καλημέρα τι θα πάρετε', line(1)).level, 'exact');
+});
+test('réplique 1 : « Γεια σας » accepté comme variante', function () {
+  var r = chk('Γεια σας! Τι θα πάρετε;', line(1));
+  assert.ok(r.ok); assert.ok(r.variant);
+});
+test('réplique 2 : variantes combinées', function () {
+  var r = chk('Παρακαλώ, έναν ελληνικό καφέ. Πόσο είναι;', line(2));
+  assert.strictEqual(r.level, 'exact'); assert.ok(r.variant);
+});
+test('réplique 2 : « Ένα ελληνικό » → raté, avec l’explication', function () {
+  var r = chk('Ένα ελληνικό καφέ, παρακαλώ. Πόσο κάνει;', line(2));
+  assert.ok(!r.ok);
+  assert.ok(r.messages.some(function (m) { return m.indexOf('έναν') !== -1; }));
+});
+test('réplique 2 : « καφές » au lieu de « καφέ » → raté, avec l’explication', function () {
+  var r = chk('Έναν ελληνικό καφές, παρακαλώ. Πόσο κάνει;', line(2));
+  assert.ok(!r.ok); assert.strictEqual(r.messages.length, 1);
+});
+test('réplique 3 : « Δυο » sans accent est une variante, pas une faute', function () {
+  var r = chk('Δυο ευρώ. Και το νερό είναι δωρεάν.', line(3));
+  assert.strictEqual(r.level, 'exact');
+});
+test('réplique 3 : sans « Και » → raté, mot manquant signalé', function () {
+  var r = chk('Δύο ευρώ. Το νερό είναι δωρεάν.', line(3));
+  assert.ok(!r.ok);
+  assert.ok(r.expected.some(function (s) { return s.cls === 'miss' && s.t === 'Και'; }));
+  assert.strictEqual(r.messages.length, 1);
+});
+test('réplique 4 : points de suspension facultatifs', function () {
+  assert.strictEqual(chk('Τότε μόνο νερό', line(4)).level, 'exact');
+});
+test('réplique 5 : un seul « Εντάξει » → raté, avec l’explication', function () {
+  var r = chk('Εντάξει! Ο καφές είναι κέρασμα.', line(5));
+  assert.ok(!r.ok); assert.ok(r.messages.length >= 1);
+});
+test('réplique 5 : « κερασμένος » accepté', function () {
+  assert.ok(chk('Εντάξει, εντάξει! Ο καφές είναι κερασμένος.', line(5)).variant);
+});
+test('réplique 6 : accents oubliés partout → juste, petite faute', function () {
+  var r = chk('Ευχαριστω πολυ! Τοτε και ενα γλυκο;', line(6));
+  assert.ok(r.ok); assert.ok(r.accent);
+});
+
+console.log('\nTest final : dictée stricte');
+test('φαγιτό pour φαγητό → raté', function () { assert.ok(!chk('φαγιτό', { el: 'φαγητό' }).ok); });
+test('φαγητο sans accent → juste, petite faute', function () {
+  assert.strictEqual(chk('φαγητο', { el: 'φαγητό' }).level, 'small');
+});
+test('le test final contient 8 + 8 mots, réussite à 7', function () {
+  assert.strictEqual(G.finalTest.reading.length, 8);
+  assert.strictEqual(G.finalTest.dictation.length, 8);
+  assert.strictEqual(G.finalTest.pass, 7);
+});
+
+console.log('\nContenu');
+test('chaque leçon d’alphabet garde exactement 5 mots', function () {
+  G.course.filter(function (id) { return G.lessons[id].type === 'alphabet'; }).forEach(function (id) {
+    var n = G.lessons[id].words.filter(function (w) { return w.keep; }).length;
+    assert.strictEqual(n, 5, id + ' garde ' + n + ' mots');
+  });
+});
+test('les 24 lettres sont toutes enseignées', function () {
+  var seen = {};
+  G.course.forEach(function (id) {
+    (G.lessons[id].letters || []).forEach(function (l) { if (l.upper.length === 1) seen[l.upper] = true; });
+  });
+  assert.strictEqual(Object.keys(seen).length, 24);
+});
+test('les éléments « je sais » existent tous', function () {
+  var ids = {};
+  G.course.forEach(function (id) {
+    var l = G.lessons[id];
+    (l.words || []).forEach(function (w) { if (w.keep) ids[w.id] = true; });
+    (l.lines || []).forEach(function (x) { ids[x.id] = true; });
+  });
+  G.canDo.forEach(function (c) {
+    (c.items || []).forEach(function (id) { assert.ok(ids[id], c.id + ' : ' + id); });
+  });
+});
+test('aucun mot du test final n’apparaît dans les leçons', function () {
+  var all = {};
+  G.course.forEach(function (id) { (G.lessons[id].words || []).forEach(function (w) { all[w.el] = true; }); });
+  G.finalTest.reading.concat(G.finalTest.dictation).forEach(function (w) { assert.ok(!all[w.el], w.el); });
+});
+
+console.log('\n' + passed + ' réussis, ' + failed + ' échoués\n');
+process.exit(failed ? 1 : 0);
