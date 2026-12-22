@@ -13,7 +13,7 @@ GREC.addLesson({
     { upper: 'Ε', lower: 'ε', name: 'έψιλον', sound: 'è', note: 'Entre « é » et « è », comme le e espagnol.', example: 'μετά' },
     { upper: 'Ι', lower: 'ι', name: 'γιώτα', sound: 'i', note: 'Toujours « i ». Pas de point sur la minuscule.', example: 'κάτι' },
     { upper: 'Ο', lower: 'ο', name: 'όμικρον', sound: 'o', note: 'Le « o » espagnol, ni trop ouvert ni trop fermé.', example: 'νότα' },
-    { upper: 'Κ', lower: 'κ', name: 'κάπα', sound: 'k', note: 'Comme en français, sans souffle.', example: 'κανό' },
+    { upper: 'Κ', lower: 'κ', name: 'κάπα', sound: 'k', note: 'Un **k** sans souffle. Dur devant α, ο, ου : **καλά** [kaLA]. Plus doux devant les sons « è » et « i » : **και** [kè].', example: 'κανό' },
     { upper: 'Μ', lower: 'μ', name: 'μι', sound: 'm', note: 'La minuscule a une petite queue qui descend à gauche.', example: 'μοκέτα' },
     { upper: 'Ν', lower: 'ν', name: 'νι', sound: 'n', note: '⚠ La minuscule ressemble à un v : c’est un **n** !', example: 'νότα' },
     { upper: 'Τ', lower: 'τ', name: 'ταυ', sound: 't', note: 'Comme en français.', example: 'Τόκιο' }
