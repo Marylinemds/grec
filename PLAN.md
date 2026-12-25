@@ -77,7 +77,7 @@ All mobile first: one column, large touch targets, cream background, deep blue i
 4. **Leçon alphabet** (4 steps, progress dots):
    1. *Lettres*: one card per letter: huge capital + lowercase, ▶ example word, sound explained in French (with Spanish comparison when useful), handwriting tip.
    2. *Lire*: each word in big Greek, no French. You read it aloud → ▶ to check → « Juste » / « Raté » (self-judged) → then the meaning and the French connection appear.
-   3. *Sur papier*: 5 words given in French + audio; you write them by hand on paper; « Voir la réponse » shows them large, with the traps to check (ν/υ, σ/ς, accents); you tick how many were right (just for you).
+   3. (Removed: writing on paper, redundant with typing the same words.)
    4. *Mots à garder*: the 5 kept words, produced once from French + audio by typing (repeat until correct). They enter the review schedule.
 5. **Dialogue** (5 steps):
    1. *Écouter*: whole dialogue, Greek only, ▶ all / ▶ per line.

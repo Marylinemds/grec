@@ -27,12 +27,18 @@ window.GREC = {
     'content/dialogues/03-apo-pou-eisai.js',
     'content/dialogues/04-milas-ellinika.js',
     'content/dialogues/05-i-oikogeneia-mou.js',
-    'content/dialogues/06-ti-douleia-kaneis.js'
+    'content/dialogues/06-ti-douleia-kaneis.js',
+    'content/dialogues/07-stin-taverna.js',
+    'content/dialogues/08-stin-agora.js',
+    'content/dialogues/09-ti-ora-einai.js',
+    'content/dialogues/10-pou-einai-i-paralia.js',
+    'content/dialogues/11-sto-limani.js'
   ],
 
   // Ordre des nouvelles leçons (un test rapide avant chacune).
   course: ['alpha-1', 'alpha-2', 'alpha-3', 'alpha-4', 'alpha-5', 'alpha-6',
-           'dlg-1', 'dlg-2', 'dlg-3', 'dlg-4', 'dlg-5', 'dlg-6'],
+           'dlg-1', 'dlg-2', 'dlg-3', 'dlg-4', 'dlg-5', 'dlg-6',
+           'dlg-7', 'dlg-8', 'dlg-9', 'dlg-10', 'dlg-11'],
 
   // Page « Progrès ». Un élément devient vert quand chacun de ses éléments
   // de révision a deux rappels réussis à au moins 7 jours d'écart, sans raté après.
@@ -52,6 +58,11 @@ window.GREC = {
     { id: 'presenter', text: 'Je sais me présenter et dire d’où je viens', items: ['nom-1', 'nom-2', 'nom-5', 'pou-1', 'pou-2'] },
     { id: 'langues', text: 'Je sais dire quelles langues je parle, et que je ne comprends pas', items: ['mil-1', 'mil-2', 'mil-4', 'mil-6'] },
     { id: 'famille', text: 'Je sais parler de ma famille', items: ['oik-1', 'oik-2', 'oik-3'] },
-    { id: 'metier', text: 'Je sais parler de mon travail', items: ['dou-1', 'dou-2', 'dou-5'] }
+    { id: 'metier', text: 'Je sais parler de mon travail', items: ['dou-1', 'dou-2', 'dou-5'] },
+    { id: 'taverne', text: 'Je sais commander à la taverne et demander l’addition', items: ['tav-2', 'tav-4', 'tav-6'] },
+    { id: 'marche', text: 'Je sais faire mes courses au marché', items: ['ago-2', 'ago-4'] },
+    { id: 'heure', text: 'Je sais demander l’heure et les horaires d’un magasin', items: ['hor-1', 'hor-2', 'hor-3', 'hor-4'] },
+    { id: 'chemin', text: 'Je sais demander mon chemin et comprendre la réponse', items: ['par-1', 'par-2', 'par-4', 'par-5'] },
+    { id: 'bateau', text: 'Je sais acheter un billet de bateau', items: ['pli-1', 'pli-3', 'pli-4'] }
   ]
 };

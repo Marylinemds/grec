@@ -730,21 +730,21 @@
   /* ---------- Leçon d'alphabet ---------- */
 
   function runAlphabet(lesson, done) {
-    var names = ['Les lettres', 'Lire', 'Sur papier', 'Mots à garder', 'Mots à garder'];
+    var names = ['Les lettres', 'Lire', 'Mots à garder'];
     var kept = lesson.words.filter(function (w) { return w.keep; });
     var keptIds = kept.map(function (w) { return w.id; });
 
     function head() {
-      var i = Math.min(st.lessonProgress.step, 3);
-      return [h('p', { class: 'muted small-text' }, 'Alphabet ' + lesson.number + ' · étape ' + (i + 1) + ' / 4'),
-              h('h1', null, names[i]), dots(4, i)];
+      var i = Math.min(st.lessonProgress.step, 2);
+      return [h('p', { class: 'muted small-text' }, 'Alphabet ' + lesson.number + ' · étape ' + (i + 1) + ' / 3'),
+              h('h1', null, names[i]), dots(3, i)];
     }
 
     function render() {
       var step = st.lessonProgress.step;
       if (step === 0) return letters();
       if (step === 1) return reading();
-      if (step === 2) return paper();
+      if (step === 2) return nextStep(render);   // ancienne étape « Sur papier », supprimée : le numéro reste pour les sauvegardes
       if (step === 3) return keep();
       return summary();
     }
@@ -779,11 +779,6 @@
       });
     }
 
-    function paper() {
-      var ex = lessonEx(keptIds);
-      runPaper(ex, head, kept, lesson.handwriting, function () { nextStep(render); });
-    }
-
     function keep() {
       var ex = lessonEx(keptIds);
       runExercise({
@@ -806,94 +801,6 @@
           return h('li', { class: 'word-row' }, h('span', { class: 'gr grow' }, w.el), h('span', { class: 'muted' }, w.prompt || w.fr));
         })),
         h('button', { class: 'primary block', onclick: done }, 'Continuer')));
-    }
-
-    render();
-  }
-
-  /*
-    Écriture sur papier, par tours : on écrit tous les mots du tour, on voit la réponse,
-    on coche ceux qui étaient faux. Les faux reviennent, réponse cachée, jusqu'à ce que tout soit juste.
-  */
-  function runPaper(ex, head, words, handwriting, done) {
-    var byId = {};
-    words.forEach(function (w) { byId[w.id] = w; });
-
-    function render() {
-      var s = ex.get();
-      var c = Rounds.current(s);
-      if (!c) { done(); return; }
-      if (c.type === 'pause') {
-        mount(head(), roundLine(s, c),
-          pauseCard(Rounds.pauseCandidate(s, c.id), c.id, function () { ex.set(Rounds.pauseDone(ex.get())); render(); }),
-          stopLink('Arrêter ici et reprendre plus tard'));
-        return;
-      }
-      var list = s.queue.slice(s.pos).map(function (id) { return byId[id]; });
-      var answers = h('div');
-      var showBtn = h('button', { class: 'primary block' }, 'Voir la réponse');
-      showBtn.addEventListener('click', function () { showBtn.remove(); check(list, answers); });
-      mount(head(),
-        s.round === 1 ? null : h('p', { class: 'counter retry-line' }, 'À réécrire, réponse cachée — ' + plural(list.length, 'mot', 'mots')),
-        h('p', null, s.round === 1
-          ? 'Prenez une feuille. Écrivez ces ' + list.length + ' mots à la main, en minuscules, avec les accents. Écoutez-les autant que nécessaire.'
-          : 'Réécrivez ces mots sur papier, de mémoire.'),
-        h('div', { class: 'card' }, h('ul', { class: 'list' }, list.map(function (w, n) {
-          return h('li', null, h('span', { class: 'grow' }, (n + 1) + '. ' + (w.prompt || w.fr)), playBtn(w.el, '▶', { mini: true }));
-        }))),
-        md('Conseil d’écriture : ' + handwriting, 'p'),
-        showBtn, answers,
-        stopLink('Arrêter ici et reprendre plus tard'));
-    }
-
-    function check(list, zone) {
-      var marks = {};
-      var validate = h('button', { class: 'primary block', disabled: true }, 'Valider');
-      var rows = list.map(function (w) {
-        var yes = h('button', { class: 'mark', type: 'button' }, 'Juste');
-        var no = h('button', { class: 'mark', type: 'button' }, 'Faux');
-        function set(v) {
-          marks[w.id] = v;
-          yes.classList.toggle('yes', v === true);
-          no.classList.toggle('no', v === false);
-          validate.disabled = Object.keys(marks).length < list.length;
-        }
-        yes.addEventListener('click', function () { set(true); });
-        no.addEventListener('click', function () { set(false); });
-        return h('li', { class: 'paper-row' },
-          h('div', { class: 'grow' }, h('div', { class: 'gr', style: 'font-size:1.6rem' }, w.el), h('div', { class: 'muted small-text' }, w.prompt || w.fr)),
-          playBtn(w.el, '▶', { mini: true }), yes, no);
-      });
-      validate.addEventListener('click', function () {
-        var s = ex.get();
-        list.forEach(function (w) { s = Rounds.answer(s, marks[w.id]); });
-        ex.set(s);
-        var wrong = list.filter(function (w) { return !marks[w.id]; });
-        if (!wrong.length) { render(); return; }
-        // Montrer les mots faux, avec l'audio, avant de les redemander.
-        Speech.speakAll(wrong.map(function (w) { return w.el; }));
-        var nextBtn = h('button', { class: 'primary block', onclick: render }, 'Suivant');
-        mount(head(),
-          h('div', { class: 'feedback bad' },
-            h('div', { class: 'verdict' }, 'À réécrire : ' + plural(wrong.length, 'mot', 'mots')),
-            h('ul', { class: 'list' }, wrong.map(function (w) {
-              return h('li', null, h('span', { class: 'answer grow' }, w.el), playBtn(w.el, '▶', { mini: true }));
-            }))),
-          h('p', { class: 'muted small-text' }, 'Regardez bien ce qui différait sur votre feuille. Ils reviennent ensuite, réponse cachée.'),
-          nextBtn);
-      });
-      add(zone, [
-        h('div', { class: 'card' },
-          h('p', { class: 'small-text muted' }, 'Comparez avec votre feuille et marquez chaque mot.'),
-          h('ul', { class: 'list' }, rows)),
-        h('div', { class: 'card soft' },
-          h('h3', null, 'Vérifiez'),
-          h('ul', null,
-            h('li', null, 'Chaque accent est-il sur la bonne voyelle ?'),
-            h('li', null, 'Le sigma final est-il un ς ?'),
-            h('li', null, 'ν (pointu) et υ (arrondi) bien distincts ?')),
-          md(handwriting, 'p')),
-        validate]);
     }
 
     render();

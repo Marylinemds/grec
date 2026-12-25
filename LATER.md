@@ -1,7 +1,7 @@
 # LATER — ideas outside version 1
 
 - Free sentences, from about 50 mastered sentences: write your own sentences, saved only after they have been corrected.
-- Next dialogues (proposed programme, the Greek is approved batch by batch): 2. getting by: taverna, market, time, where is the beach, taking the boat; 3. village and neighbours: at the neighbour's, weather, my house, my day, on the phone; 4. culture and stories: an evening of music, a village festival, Greek Easter, Ulysses, Daedalus and Icarus.
+- Next dialogues (proposed programme, the Greek is approved batch by batch): 3. village and neighbours: at the neighbour's, weather, my house, my day, on the phone; 4. culture and stories: an evening of music, a village festival, Greek Easter, Ulysses, Daedalus and Icarus.
 - Install as an app on the phone (home-screen icon). Offline use is done.
 - Spelling points not covered in v1: diaeresis (ϊ, ΐ), γγ, τσ / τζ, γι + vowel (γιαγιά), σ pronounced z.
 - Grammar notes in their own place (accusative, verbs), once several dialogues use them.

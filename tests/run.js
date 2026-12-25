@@ -373,7 +373,7 @@ test('uniquement des mots et des formes déjà appris', function () {
   var n = eachTransform(function (t, known, forms) {
     wordsOf(C.reference(t)).forEach(function (w) { assert.ok(forms[w], t.id + ' : « ' + w + ' » n’est pas encore appris'); });
   });
-  assert.strictEqual(n, 28);
+  assert.strictEqual(n, 48);
 });
 test('un seul mot change, et c’est celui annoncé', function () {
   eachTransform(function (t, known) {
