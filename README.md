@@ -20,6 +20,7 @@ content/index.js      list of content files, course order, "Je sais…" items
 content/alphabet/     6 alphabet lessons
 content/dialogues/    dialogues
 content/words.js      words learned in the dialogues, for « Mes mots »
+content/texts.js      texts to read, one after alphabet 6 and one after each dialogue
 content/final-test.js final reading test
 content/audio.js      text → audio file (generated, do not edit)
 audio/                recorded Greek, normal and slow (generated; licence in audio/README.txt)
@@ -68,6 +69,10 @@ Every first answer in the cold test, the quick test and the final dictation coun
 The speed cards ask only for forms seen in a lesson. They count for the words, never for the review schedule.
 
 A word is mastered after at least 3 answers on 2 different days, with 80 % right among the last 10 and at least one written success.
+
+## Texts
+
+Each text opens after its lesson, is optional and blocks nothing. The user taps the words they recognise, then « Voir » shows the learned words they missed. Repeats count once, and names and unlearned words do not count. The result is only shown in Leçons: it changes neither the reviews nor the word accuracy. The French translation in `content/texts.js` is for checking the content, and the app does not show it.
 
 ## Trying it on the computer
 

@@ -209,12 +209,13 @@
     nav.hidden = false;
     Array.prototype.forEach.call(nav.querySelectorAll('a'), function (a) {
       var target = a.getAttribute('href');
-      a.classList.toggle('active', target === '#/mots' ? /^#\/(mot|cartes)/.test(hash) : target === '#/' ? (hash === '#/' || hash === '#/seance') : hash.indexOf(target) === 0);
+      a.classList.toggle('active', target === '#/mots' ? /^#\/(mot|cartes)/.test(hash) : target === '#/' ? (hash === '#/' || hash === '#/seance') : hash.indexOf(target) === 0 || (target === '#/lecons' && hash.indexOf('#/texte/') === 0));
     });
     if (!st.onboarded && hash !== '#/bienvenue') { location.hash = '#/bienvenue'; return; }
     if (hash === '#/seance') return viewSession();
     if (hash === '#/lecons') return viewLessons();
     if (hash.indexOf('#/lecon/') === 0) return viewLessonStatic(hash.slice(8));
+    if (hash.indexOf('#/texte/') === 0) return viewText(hash.slice(8));
     if (hash === '#/test-final') return viewFinalTest();
     if (hash === '#/mots') return viewWords();
     if (hash.indexOf('#/mot/') === 0) return viewWord(hash.slice(6));
@@ -998,7 +999,16 @@
             : h('span', { class: 'muted' }, 'Test final — Je sais lire le grec')),
           h('span', { class: 'tag' }, st.finalTest.passedOn ? 'réussi le ' + fmtDate(st.finalTest.passedOn)
             : st.lessonsDone['alpha-6'] ? 'disponible' : 'après l’alphabet 6'))
-      ]))));
+      ]))),
+      h('h2', null, 'Textes'),
+      h('p', { class: 'muted' }, 'Facultatifs : un vrai texte, où vous touchez les mots que vous reconnaissez.'),
+      h('div', { class: 'card' }, h('ul', { class: 'list' }, G.texts.map(function (t) {
+        var open = st.lessonsDone[t.after], r = st.texts[t.id], l = G.lessons[t.after];
+        return h('li', null,
+          h('span', { class: 'grow' }, open ? h('a', { href: '#/texte/' + t.id }, t.title) : h('span', { class: 'muted' }, t.title)),
+          h('span', { class: 'tag' }, !open ? 'après ' + (l.type === 'dialogue' ? 'le dialogue ' : 'l’alphabet ') + l.number
+            : r ? r.found + ' / ' + r.of + ' reconnus' : 'à lire'));
+      }))));
   }
 
   function viewLessonStatic(id) {
@@ -1023,6 +1033,94 @@
       }))),
       h('h2', null, 'Écriture à la main'),
       md(l.handwriting, 'p'));
+  }
+
+  /* ---------- Textes : toucher les mots reconnus ---------- */
+
+  // Un mot touché s'allume partout où il apparaît : on compte des mots différents, pas des répétitions.
+  function viewText(id) {
+    var t = G.texts.filter(function (x) { return x.id === id; })[0];
+    if (!t || !st.lessonsDone[t.after]) return go('#/lecons');
+    var units = Words.readText(WORDS, t.el, G.nearForms, G.names.concat(G.textNames));
+    var touched = {}, shown = false;
+    var info = h('div', { class: 'word-zone' }), out = h('div', { class: 'text-result' });
+
+    // Compté : seulement un mot déjà débloqué.
+    function known(u) { return !!(u.id && Words.unlocked(WORDS.byId[u.id], st.lessonsDone)); }
+    units.forEach(function (u) { u.key = known(u) ? u.id : 'x-' + Compare.basic(u.word); });
+
+    var text = h('p', { class: 'gr reading' });
+    units.forEach(function (u, i) {
+      u.btn = h('button', { class: 'rword', type: 'button', 'aria-pressed': 'false', onclick: function () { touch(u); } }, u.word);
+      add(text, [i ? ' ' : null, h('span', { class: 'nobr' }, u.before, u.btn, u.after)]);
+    });
+
+    function touch(u) {
+      if (shown) { tell(u); return; }
+      touched[u.key] = !touched[u.key];
+      units.forEach(function (x) {
+        if (x.key !== u.key) return;
+        x.btn.classList.toggle('on', touched[u.key]);
+        x.btn.setAttribute('aria-pressed', String(touched[u.key]));
+      });
+    }
+
+    // Après « Voir » : le sens d'un mot connu, au toucher.
+    function tell(u) {
+      var w = WORDS.byId[u.id];
+      units.forEach(function (x) { x.btn.classList.toggle('sel', x === u); });
+      info.innerHTML = '';
+      add(info, h('div', { class: 'card word-info' },
+        h('span', { class: 'gr gr-m' }, u.word),
+        known(u) ? [h('p', null, wordMeaning(u, w)), playBtn(w.say, '▶ Écouter' + (sameForm(u, w) ? '' : ' ' + w.say), { mini: true })]
+                 : h('p', { class: 'muted' }, u.name ? 'Un prénom.' : 'Pas encore appris.')));
+    }
+
+    var see = h('button', { class: 'primary block', type: 'button', onclick: reveal }, 'Voir');
+
+    function reveal() {
+      shown = true;
+      var all = {}, missed = [];
+      units.forEach(function (u) {
+        u.btn.classList.remove('on');
+        u.btn.removeAttribute('aria-pressed');
+        if (!known(u)) { u.btn.classList.add('new'); return; }
+        u.btn.classList.add(touched[u.key] ? 'found' : 'missed');
+        if (!all[u.key] && !touched[u.key]) missed.push(u);
+        all[u.key] = true;
+      });
+      var of = Object.keys(all).length, found = of - missed.length;
+      st.texts[t.id] = { d: today, found: found, of: of };
+      save();
+      see.remove();
+      add(out, [
+        h('div', { class: 'card' },
+          h('p', { class: 'big-number' }, found + ' / ' + of),
+          h('p', null, 'Vous avez reconnu ' + plural(found, 'mot', 'mots') + ' sur ' + of + '.'),
+          h('p', { class: 'muted small-text' }, 'En gris : des mots pas encore appris, ou des prénoms. Touchez un mot pour voir son sens.'),
+          missed.length ? [h('h3', null, 'Vous les connaissiez aussi'), h('ul', { class: 'list' }, missed.map(function (u) {
+            var w = WORDS.byId[u.id];
+            return h('li', null, h('div', { class: 'grow' }, h('div', { class: 'gr', style: 'font-size:1.4rem' }, u.word),
+              h('div', { class: 'muted small-text' }, wordMeaning(u, w))), playBtn(w.say, '▶', { mini: true }));
+          }))] : null),
+        h('button', { class: 'block', type: 'button', onclick: function () { viewText(id); window.scrollTo(0, 0); } }, 'Recommencer'),
+        h('a', { class: 'btn block', href: '#/lecons' }, 'Retour aux leçons')]);
+      out.scrollIntoView({ block: 'nearest' });
+    }
+
+    mount(
+      h('a', { href: '#/lecons' }, '‹ Leçons'),
+      h('h1', null, t.title),
+      h('p', { class: 'muted' }, 'Touchez les mots que vous reconnaissez. Pas besoin de tout comprendre.'),
+      h('div', { class: 'card' }, text), info, see, out);
+  }
+
+  function sameForm(u, w) { return Compare.basic(u.word) === Compare.basic(w.say); }
+
+  // Forme différente de celle de la leçon : on rappelle le mot appris.
+  function wordMeaning(u, w) {
+    var same = sameForm(u, w) || Compare.basic(u.word) === Compare.basic(w.el);
+    return same ? w.fr : [h('span', { class: 'gr' }, w.el), ' : ' + w.fr];
   }
 
   /* ---------- Test final ---------- */

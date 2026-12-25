@@ -92,7 +92,7 @@ All mobile first: one column, large touch targets, cream background, deep blue i
    - Pass: at least 7/8 in each part. Retake allowed any time. Needs a Greek voice (clear message otherwise).
 8. **Progrès** (as described above).
    **Mots**: number of unlocked words, cards by lesson, search, page per word (audio, right answers, dates). **Cartes rapides**: French → say it aloud → tap to see the Greek → swipe right (right) or left (wrong).
-9. **Leçons**: list of all lessons; completed ones can be re-read (reading doesn't affect the schedule).
+9. **Leçons**: list of all lessons; completed ones can be re-read (reading doesn't affect the schedule). Below, **Textes**: tap the words you recognise, then see the ones you missed.
 10. **Réglages**: Greek voice choice + speed + test button; Greek keyboard help; Exporter / Importer; Réinitialiser (with confirmation).
 
 ---

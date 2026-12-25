@@ -69,6 +69,21 @@
     return out;
   }
 
+  /*
+    Texte à lire, découpé en morceaux à toucher : [{ before, word, after, id, name }].
+    Mis bout à bout avec une espace, ils redonnent le texte. id : mot de la collection ou null ; name : prénom.
+  */
+  function readText(index, text, near, names) {
+    var raw = text.split(' ');
+    var isName = {};
+    names.forEach(function (n) { isName[Compare.basic(n)] = true; });
+    return spot(index, raw.map(function (t) { return { k: Compare.basic(t), ok: true }; })).map(function (s) {
+      var m = /^([^\p{L}]*)(.*?)([^\p{L}]*)$/u.exec(raw.slice(s.from, s.to).join(' '));
+      var k = Compare.basic(m[2]);
+      return { before: m[1], word: m[2], after: m[3], id: s.id || near[k] || null, name: !!isName[k] };
+    });
+  }
+
   function record(rec, ok, day, how) {
     rec = rec || { n: 0, k: 0, w: false, f: day, h: [] };
     return { n: rec.n + 1, k: rec.k + (ok ? 1 : 0), w: rec.w || !!(ok && how === 'e'), f: rec.f,
@@ -127,7 +142,7 @@
     return out;
   }
 
-  var api = { build: build, spot: spot, credit: credit, record: record, mastered: mastered, percent: percent,
+  var api = { build: build, spot: spot, credit: credit, readText: readText, record: record, mastered: mastered, percent: percent,
               unlocked: unlocked, learned: learned, status: status, pickCards: pickCards, fromHistory: fromHistory };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Words = api;

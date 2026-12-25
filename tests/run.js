@@ -703,6 +703,41 @@ test('ancienne sauvegarde : l’historique est repris sans rien changer au reste
   assert.strictEqual(ST.merge({ version: 1, items: items }).words, null);
 });
 
+console.log('\nTextes');
+
+function read(t) { return W.readText(WX, t.el, G.nearForms, G.names.concat(G.textNames)); }
+test('un texte après l’alphabet 6, puis un après chaque dialogue', function () {
+  assert.strictEqual(G.texts.map(function (t) { return t.after; }).join(), G.course.slice(G.course.indexOf('alpha-6')).join());
+  assert.strictEqual(new Set(G.texts.map(function (t) { return t.id; })).size, G.texts.length);
+});
+test('les morceaux à toucher redonnent exactement le texte, sans ponctuation dans les mots', function () {
+  G.texts.forEach(function (t) {
+    var u = read(t);
+    assert.strictEqual(u.map(function (x) { return x.before + x.word + x.after; }).join(' '), t.el, t.id);
+    u.forEach(function (x) { assert.ok(/^\p{L}.*\p{L}$|^\p{L}$/u.test(x.word) && !/[«».!?:;…]/.test(x.word), t.id + ' : ' + x.word); });
+  });
+});
+test('formes proches : le mot existe, et la forme n’est pas déjà connue ni inutile', function () {
+  var all = G.texts.map(function (t) { return ' ' + C.basic(t.el) + ' '; }).join('');
+  Object.keys(G.nearForms).forEach(function (f) {
+    assert.ok(WX.byId[G.nearForms[f]], f);
+    assert.ok(!WX.single[f], f + ' est déjà dans la collection');
+    assert.ok(all.indexOf(' ' + f + ' ') !== -1, f);
+  });
+});
+test('dès le premier dialogue, au moins 75 % des mots d’un texte sont déjà débloqués', function () {
+  G.texts.forEach(function (t, n) {
+    var max = G.course.indexOf(t.after);
+    var u = read(t).filter(function (x) { return !x.name; });
+    var ok = u.filter(function (x) { return x.id && G.course.indexOf(WX.byId[x.id].lesson) <= max; }).length;
+    assert.ok(ok / u.length >= (n ? 0.75 : 0.45), t.id + ' : ' + Math.round(100 * ok / u.length) + ' %');
+  });
+});
+test('ancienne sauvegarde : aucun texte lu, le reste est gardé', function () {
+  assert.deepStrictEqual(ST.merge({ version: 1, items: {}, words: { a: 1 } }).texts, {});
+  assert.deepStrictEqual(ST.merge({ version: 1, items: {}, words: { a: 1 } }).words, { a: 1 });
+});
+
 console.log('\nAudio et hors ligne');
 
 var AL = require('../tools/audio-list.js');
