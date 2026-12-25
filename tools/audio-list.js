@@ -25,6 +25,7 @@ function texts(G) {
     (l.words || []).forEach(function (w) { put(w.el); });
     (l.lines || []).concat(l.transforms || []).forEach(function (x) { put(C.reference(x)); });
   });
+  Object.keys(G.words || {}).forEach(function (id) { G.words[id].forEach(function (w) { put(w.el); put(w.seen); }); });
   if (G.finalTest) G.finalTest.reading.concat(G.finalTest.dictation).forEach(function (w) { put(w.el); });
   return out;
 }

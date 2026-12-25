@@ -603,6 +603,106 @@ test('une séance en cours sauvegardée se recharge', function () {
   assert.strictEqual(m.lessonProgress.step, 2);
 });
 
+console.log('\nMes mots');
+
+var W = require('../js/words.js');
+var WX = W.build(G);
+function toks(text, bad) { return C.basic(text).split(' ').map(function (k) { return { k: k, ok: (bad || []).indexOf(k) === -1 }; }); }
+function answers(list) { return list.reduce(function (r, x) { return W.record(r, x[0], x[1], x[2]); }, null); }
+var ALL = {}; G.course.forEach(function (id) { ALL[id] = '2027-01-01'; });
+
+test('identifiants uniques, et aucun ne ressemble à une réplique', function () {
+  assert.strictEqual(new Set(WX.list.map(function (w) { return w.id; })).size, WX.list.length);
+  G.course.forEach(function (l) { (G.lessons[l].lines || []).forEach(function (x) { assert.ok(!WX.byId[x.id], x.id); }); });
+  Object.keys(G.words).forEach(function (l) { assert.ok(G.lessons[l], l); });
+});
+test('chaque mot des dialogues est dans la collection, débloqué au plus tard dans cette leçon', function () {
+  var names = G.names.map(C.basic);
+  G.course.forEach(function (lid, n) {
+    (G.lessons[lid].lines || []).forEach(function (x) {
+      var t = toks(C.reference(x));
+      W.spot(WX, t).forEach(function (s) {
+        if (!s.id) { assert.ok(names.indexOf(t[s.from].k) !== -1, x.id + ' : ' + t[s.from].k); return; }
+        assert.ok(G.course.indexOf(WX.byId[s.id].learn) <= n, x.id + ' : ' + s.id);
+      });
+    });
+  });
+});
+test('une carte rapide ne demande jamais une forme jamais vue', function () {
+  var words = [], text = '';
+  G.course.forEach(function (lid) {
+    (G.lessons[lid].words || []).forEach(function (w) { words.push(C.basic(w.el)); });
+    (G.lessons[lid].lines || []).forEach(function (x) { text += ' ' + C.basic(C.reference(x)) + ' |'; });
+    WX.list.filter(function (w) { return w.learn === lid && w.quick; }).forEach(function (w) {
+      var f = C.basic(w.say);
+      assert.ok(words.indexOf(f) !== -1 || text.indexOf(' ' + f + ' ') !== -1, w.id + ' : ' + w.say);
+    });
+  });
+});
+test('deux cartes rapides n’ont jamais la même question', function () {
+  var q = WX.list.filter(function (w) { return w.quick && w.learn; }).map(function (w) { return w.ask; });
+  assert.strictEqual(new Set(q).size, q.length);
+});
+test('débloqués : seulement les leçons faites ; un mot seulement lu n’est jamais demandé', function () {
+  var done = { 'alpha-1': '2027-01-01' };
+  var open = WX.list.filter(function (w) { return W.unlocked(w, done); });
+  assert.strictEqual(open.length, G.lessons['alpha-1'].words.length);
+  var ids = W.pickCards(WX, {}, done, 20, Math.random);
+  assert.strictEqual(ids.slice().sort().join(), 'atomo,kati,meta,moketa,nota');
+  assert.strictEqual(W.status(WX.byId.kano, null, done), 'read');
+  assert.strictEqual(W.status(WX.byId.kalimera, null, done), 'locked');
+  assert.deepStrictEqual(W.pickCards(WX, {}, {}, 20, Math.random), []);
+});
+test('phrase ratée : seul le mot manquant est compté faux', function () {
+  var r = C.wordResults('Το Παρίσι είναι μεγαλο! αρέσει;', 'Το Παρίσι είναι μεγάλο! Σου αρέσει;');
+  var c = W.credit(WX, r);
+  assert.strictEqual(c.parisi, true);
+  assert.strictEqual(c.megalos, true);   // accent oublié : toléré, comme partout
+  assert.strictEqual(c.aresei, false);
+});
+test('« με λένε » passe avant « με » ; un mot présent deux fois doit être juste deux fois', function () {
+  assert.deepStrictEqual(W.credit(WX, toks('Με λένε Κλερ')), { 'me-lene': true });
+  var t = toks('ναι ναι'); t[1].ok = false;
+  assert.deepStrictEqual(W.credit(WX, t), { nai: false });
+});
+test('maîtrisé : 3 réponses, 2 jours, 80 %, une réussite par écrit', function () {
+  var a = '2027-01-01', b = '2027-01-02';
+  assert.ok(W.mastered(answers([[true, a, 'e'], [true, a, 'c'], [true, b, 'c']])));
+  assert.ok(!W.mastered(answers([[true, a, 'e'], [true, b, 'e']])), 'deux réponses');
+  assert.ok(!W.mastered(answers([[true, a, 'e'], [true, a, 'e'], [true, a, 'e']])), 'un seul jour');
+  assert.ok(!W.mastered(answers([[true, a, 'c'], [true, a, 'o'], [true, b, 'c']])), 'jamais par écrit');
+  assert.ok(!W.mastered(answers([[true, a, 'e'], [false, a, 'c'], [true, b, 'c']])), '67 %');
+  assert.ok(!W.mastered(null));
+});
+test('maîtrise sur les 10 dernières réponses, pourcentage sur toutes, 20 réponses gardées', function () {
+  var l = [], i;
+  for (i = 0; i < 15; i++) l.push([false, '2027-01-01', 'e']);
+  for (i = 0; i < 10; i++) l.push([true, '2027-01-02', 'e']);
+  var r = answers(l);
+  assert.ok(W.mastered(r));
+  assert.strictEqual(W.percent(r), 40);
+  assert.strictEqual(r.h.length, 20);
+});
+test('cartes : 20 au plus, sans doublon, les moins maîtrisées d’abord', function () {
+  var recs = {}, good = answers([[true, '2027-01-01', 'e'], [true, '2027-01-01', 'e'], [true, '2027-01-02', 'e']]);
+  WX.list.forEach(function (w) { recs[w.id] = good; });
+  recs.nero = answers([[false, '2027-01-01', 'e']]);
+  delete recs.krasi;
+  var ids = W.pickCards(WX, recs, ALL, 20, Math.random);
+  assert.strictEqual(new Set(ids).size, 20);
+  assert.ok(ids.indexOf('nero') !== -1 && ids.indexOf('krasi') !== -1);
+  ids.forEach(function (id) { assert.ok(WX.byId[id].quick, id); });
+});
+test('ancienne sauvegarde : l’historique est repris sans rien changer au reste', function () {
+  var items = { atomo: { stage: 1, history: [{ d: '2027-01-02', ok: true }, { d: '2027-01-05', ok: false }] }, 'kaf-1': { stage: 0, history: [{ d: '2027-01-05', ok: true }] } };
+  var before = JSON.stringify(items), w = W.fromHistory(WX, items);
+  assert.deepStrictEqual(Object.keys(w), ['atomo']);
+  assert.strictEqual(W.percent(w.atomo), 50);
+  assert.strictEqual(w.atomo.w, false);
+  assert.strictEqual(JSON.stringify(items), before);
+  assert.strictEqual(ST.merge({ version: 1, items: items }).words, null);
+});
+
 console.log('\nAudio et hors ligne');
 
 var AL = require('../tools/audio-list.js');

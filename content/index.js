@@ -32,7 +32,8 @@ window.GREC = {
     'content/dialogues/08-stin-agora.js',
     'content/dialogues/09-ti-ora-einai.js',
     'content/dialogues/10-pou-einai-i-paralia.js',
-    'content/dialogues/11-sto-limani.js'
+    'content/dialogues/11-sto-limani.js',
+    'content/words.js'
   ],
 
   // Ordre des nouvelles leçons (un test rapide avant chacune).

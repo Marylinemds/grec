@@ -11,6 +11,7 @@ fonts/                GFS Didot (SIL Open Font License)
 js/srs.js             review schedule, 80 % rule, "acquis" rule (pure functions)
 js/compare.js         answer checking: accents, final sigma, variants, common mistakes
 js/rounds.js          correction rounds: mistakes come back hidden until all correct; only the first try counts
+js/words.js           « Mes mots »: unlocked words, accuracy, mastery, choice of speed cards (pure functions)
 js/keyboard.js        on-screen Greek keyboard
 js/storage.js         saving on the device, export / import
 js/speech.js          plays the saved audio files
@@ -18,6 +19,7 @@ js/app.js             screens
 content/index.js      list of content files, course order, "Je sais…" items
 content/alphabet/     6 alphabet lessons
 content/dialogues/    dialogues
+content/words.js      words learned in the dialogues, for « Mes mots »
 content/final-test.js final reading test
 content/audio.js      text → audio file (generated, do not edit)
 audio/                recorded Greek, normal and slow (generated; licence in audio/README.txt)
@@ -37,11 +39,12 @@ tests/serve.js        local server for trying the app
 
 1. Copy an existing file in `content/` (for example `content/dialogues/01-kafeneio.js`) and change its text and `id`.
 2. In `content/index.js`, add its path to `files` and its `id` to `course`.
-3. Generate its audio. This only creates what is missing, and removes files no longer used:
+3. For a dialogue, add its new words to `content/words.js`, and new forms of known words. The comment at the top explains the format.
+4. Generate its audio. This only creates what is missing, and removes files no longer used:
    ```powershell
    tools\voice\venv\Scripts\python tools\make-audio.py
    ```
-4. Run `node tests/run.js`. It fails if any word or line has no audio.
+5. Run `node tests/run.js`. It fails if a dialogue word is missing from `content/words.js`, or if any word or line has no audio.
 
 The voice varies a little each time. From dialogue 2 on, unclear recordings were redone several times and the clearest one was kept, so do not delete existing files in `audio/` without a reason.
 
@@ -57,6 +60,14 @@ tools\voice\venv\Scripts\python -m pip install -r tools\requirements.txt
 JOY is licensed CC BY-NC 4.0: keep the credit in Réglages, and don't use the audio commercially.
 
 In a dialogue, `parts` holds the accepted answers: the first option of each part is the reference, the others are accepted variants. `traps` are common mistakes that get a specific explanation. `transforms` holds the sentences for « Je transforme une phrase »: a known line with one word changed, using only words and forms already learned. The comment at the top of the dialogue file explains the format.
+
+## « Mes mots » and the speed cards
+
+Every first answer in the cold test, the quick test and the final dictation counts for each word it contains. If one word is missing from a typed line, only that word is counted wrong. A line said aloud and missed counts for nothing, because the app cannot know which word was missing. Lesson exercises do not count.
+
+The speed cards ask only for forms seen in a lesson. They count for the words, never for the review schedule.
+
+A word is mastered after at least 3 answers on 2 different days, with 80 % right among the last 10 and at least one written success.
 
 ## Trying it on the computer
 
@@ -74,7 +85,7 @@ To test the schedule, add `?jour=2027-01-15` before the `#` in the address (for 
 node tests/run.js
 ```
 
-These cover the review schedule (1, 3, 7, 21, 60 days; a miss comes back the next day), the 80 % rule, the quick test before each new lesson (no daily limit, never changes the schedule), the "green after two successes 7 days apart" rule, answer checking, variants and common mistakes, the strict dictation, and the course content: 24 letters, 5 kept words per lesson, final-test reading words that never appear in the lessons, dictation words that were all learned, sentences to transform (one word changed, only learned words), and audio for every word and line.
+These cover the review schedule (1, 3, 7, 21, 60 days; a miss comes back the next day), the 80 % rule, the quick test before each new lesson (no daily limit, never changes the schedule), the "green after two successes 7 days apart" rule, answer checking, variants and common mistakes, the strict dictation, and the course content: 24 letters, 5 kept words per lesson, final-test reading words that never appear in the lessons, dictation words that were all learned, sentences to transform (one word changed, only learned words), « Mes mots » (every dialogue word is there, speed cards never ask for an unseen form, accuracy word by word, mastery), and audio for every word and line.
 
 ## Putting it on your phone (GitHub Pages)
 

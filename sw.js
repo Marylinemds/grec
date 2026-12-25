@@ -11,7 +11,7 @@ importScripts('content/index.js', 'content/audio.js');
 
 var CACHE = 'grec-hors-ligne';
 var CORE = ['./', 'css/style.css', 'fonts/gfsdidot-greek.woff2', 'fonts/gfsdidot-latin.woff2',
-  'js/srs.js', 'js/compare.js', 'js/rounds.js', 'js/keyboard.js', 'js/storage.js', 'js/speech.js', 'js/app.js',
+  'js/srs.js', 'js/compare.js', 'js/rounds.js', 'js/words.js', 'js/keyboard.js', 'js/storage.js', 'js/speech.js', 'js/app.js',
   'content/index.js', 'content/audio.js'].concat(GREC.files);
 var AUDIO = [];
 Object.keys(GREC.audio).forEach(function (t) {

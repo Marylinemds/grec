@@ -13,6 +13,7 @@
       days: {},           // date → { tested, correct } du test à froid
       finalTest: { passedOn: null, attempts: [] },
       transforms: {},     // « Je transforme une phrase » : id → [{ d, ok }], premières réponses
+      words: null,        // « Mes mots » : id → suivi (voir words.js) ; null tant que rien n'a été repris
       settings: { voiceURI: null, rate: 0.85, answerMode: 'type' },
       quiz: null,         // test rapide après une leçon : { after, passed, ex, missed }
       session: null,        // séance du jour en cours (pour reprendre)

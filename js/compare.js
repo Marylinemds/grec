@@ -144,6 +144,13 @@
     }).map(function (tr) { return tr.message; });
   }
 
+  // Mot par mot, sur la réponse acceptée la plus proche : [{ k, ok }] (accents et σ final tolérés).
+  function wordResults(answer, cand) {
+    function plain(t) { return stripAccents(fixFinalSigma(t.k)); }
+    var ct = tokens(cand), keep = lcs(ct.map(plain), tokens(answer).map(plain));
+    return ct.map(function (x, i) { return { k: x.k, ok: !!keep.a[i] }; });
+  }
+
   /*
     Résultat :
       ok        : true si accepté
@@ -202,7 +209,7 @@
   }
 
   var api = { basic: basic, stripAccents: stripAccents, loose: loose,
-              candidates: candidates, reference: reference, check: check };
+              candidates: candidates, reference: reference, check: check, wordResults: wordResults };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Compare = api;
 })(this);

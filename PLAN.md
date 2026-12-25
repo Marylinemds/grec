@@ -57,7 +57,7 @@ Compared after ignoring capitals, punctuation (`;` `,` `.` `!` `…`) and extra 
 - Milestone « Je sais lire le grec » once the final test is passed.
 - 4 « Je sais… » items, each linked to specific items. **An item turns green when every linked item has two correct cold recalls at least 7 days apart, with no miss after them.** A miss turns it back to grey until two new successes 7+ days apart. Each shows e.g. « 3 / 4 phrases acquises ».
 - All levels labelled « A1 (début) — estimation personnelle, pas un résultat officiel ».
-- No points, streaks, badges or percentages beyond the honest counts above.
+- Still no points, streaks or badges. « Mes mots » shows only real counts: words unlocked, words mastered, right answers.
 
 ---
 
@@ -74,7 +74,7 @@ All mobile first: one column, large touch targets, cream background, deep blue i
    - One card at a time: French prompt (+ ▶ audio for words), input field (or « à voix haute »), « Vérifier ».
    - Result shown under the card, then « Suivant ». Counter « 3 / 7 », with no score shown during the test.
 3. **Bilan du test**: « 6 / 7 justes (86 %) → nouvelle leçon » or « 5 / 8 (62 %) → aujourd'hui, on révise ». Short, calm wording, no judgement.
-4. **Leçon alphabet** (4 steps, progress dots):
+4. **Leçon alphabet** (3 steps, progress dots):
    1. *Lettres*: one card per letter: huge capital + lowercase, ▶ example word, sound explained in French (with Spanish comparison when useful), handwriting tip.
    2. *Lire*: each word in big Greek, no French. You read it aloud → ▶ to check → « Juste » / « Raté » (self-judged) → then the meaning and the French connection appear.
    3. (Removed: writing on paper, redundant with typing the same words.)
@@ -91,6 +91,7 @@ All mobile first: one column, large touch targets, cream background, deep blue i
    - Part 2 *Dictée*: 8 words already learned in the alphabet lessons, audio only (repeatable, slow option); type them.
    - Pass: at least 7/8 in each part. Retake allowed any time. Needs a Greek voice (clear message otherwise).
 8. **Progrès** (as described above).
+   **Mots**: number of unlocked words, cards by lesson, search, page per word (audio, right answers, dates). **Cartes rapides**: French → say it aloud → tap to see the Greek → swipe right (right) or left (wrong).
 9. **Leçons**: list of all lessons; completed ones can be re-read (reading doesn't affect the schedule).
 10. **Réglages**: Greek voice choice + speed + test button; Greek keyboard help; Exporter / Importer; Réinitialiser (with confirmation).
 
