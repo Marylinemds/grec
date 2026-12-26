@@ -9,6 +9,7 @@
     base   : true si « el » est la forme de base (dictionnaire), vue seulement sous une autre forme ;
     seen, ask : avec « base », la forme vraiment apprise et sa question : la carte rapide demande celle-là ;
     quick  : false pour les petits mots impossibles à deviner seuls (pas de carte rapide).
+    also   : autres réponses justes quand on écrit le mot seul (« με » dit la même chose autrement) ;
   { id, forms } sans « el » : nouvelles formes d'un mot d'une leçon d'alphabet.
 
   node tests/run.js vérifie que chaque mot des dialogues est ici.
@@ -20,12 +21,12 @@ GREC.words = {
     { id: 'ti', el: 'τι', fr: 'que ; quoi ; quel' },
     { id: 'tha', el: 'θα', fr: 'marque du futur', quick: false, note: '**θα** + verbe = « aller + verbe ».' },
     { id: 'parete', el: 'θα πάρετε', fr: 'vous allez prendre', forms: ['πάρετε'] },
-    { id: 'ena', el: 'ένα', fr: 'un ; une', forms: ['έναν', 'μία', 'μια'], note: '**έναν** au masculin (complément), **μία** au féminin, **ένα** au neutre.' },
+    { id: 'ena', also: ['μία', 'μια'], el: 'ένα', fr: 'un ; une', forms: ['έναν', 'μία', 'μια'], note: '**έναν** au masculin (complément), **μία** au féminin, **ένα** au neutre.' },
     { id: 'ellinikos', el: 'ελληνικός', fr: 'grec (adjectif)', forms: ['ελληνικό'], base: true, seen: 'ελληνικό', ask: 'grec (« un café… »)' },
     { id: 'parakalo', el: 'παρακαλώ', fr: 's’il vous plaît' },
     { id: 'poso', el: 'πόσο', fr: 'combien' },
     { id: 'kanei', el: 'κάνει', fr: 'il fait', forms: ['κάνεις', 'κάνουν', 'κάνουμε'] },
-    { id: 'dyo', el: 'δύο', fr: 'deux', forms: ['δυο'] },
+    { id: 'dyo', also: ['δυο'], el: 'δύο', fr: 'deux', forms: ['δυο'] },
     { id: 'evro', el: 'ευρώ', article: 'το', fr: 'euro' },
     { id: 'o', el: 'ο, η, το', fr: 'le, la', forms: ['ο', 'η', 'το', 'τον', 'την', 'τη', 'τα', 'τις'], base: true, quick: false, note: 'Masculin **ο**, féminin **η**, neutre **το**. L’article change avec le rôle du mot : **τον**, **την**, **τα**, **τις**.' },
     { id: 'nero', el: 'νερό', article: 'το', fr: 'eau' },
@@ -40,10 +41,10 @@ GREC.words = {
   ],
   'dlg-2': [
     { id: 'pos', el: 'πώς', fr: 'comment' },
-    { id: 'me-lene', el: 'με λένε', fr: 'je m’appelle', forms: ['λέγομαι'] },
-    { id: 'se-lene', el: 'Πώς σε λένε;', fr: 'Comment tu t’appelles ?', forms: ['σε λένε', 'λέγεσαι'] },
+    { id: 'me-lene', also: ['λέγομαι'], el: 'με λένε', fr: 'je m’appelle', forms: ['λέγομαι'] },
+    { id: 'se-lene', also: ['Πώς λέγεσαι;'], el: 'Πώς σε λένε;', fr: 'Comment tu t’appelles ?', forms: ['σε λένε', 'λέγεσαι'] },
     { id: 'esy', el: 'εσύ', fr: 'toi', forms: ['εσένα'] },
-    { id: 'chairo', el: 'χαίρω πολύ', fr: 'enchanté(e)', forms: ['χάρηκα'] },
+    { id: 'chairo', also: ['χάρηκα'], el: 'χαίρω πολύ', fr: 'enchanté(e)', forms: ['χάρηκα'] },
     { id: 'ego', el: 'εγώ', fr: 'moi' },
     { id: 'apo', el: 'από', fr: 'de ; depuis' },
     { id: 'edo', el: 'εδώ', fr: 'ici' },
@@ -62,14 +63,14 @@ GREC.words = {
     { id: 'se', el: 'σε', fr: 'à ; dans', forms: ['στο', 'στη', 'στην', 'στις'], base: true, quick: false, note: '**σε** se colle à l’article : **στο**, **στη(ν)**, **στις**.' },
     { id: 'parisi', el: 'Παρίσι', article: 'το', fr: 'Paris' },
     { id: 'megalos', el: 'μεγάλος', fr: 'grand', forms: ['μεγάλο'], base: true, seen: 'μεγάλο', ask: 'grand (« Paris est… »)' },
-    { id: 'aresei', el: 'σου αρέσει', fr: 'ça te plaît', forms: ['σ αρέσει'] },
+    { id: 'aresei', also: ['σ’ αρέσει'], el: 'σου αρέσει', fr: 'ça te plaît', forms: ['σ αρέσει'] },
     { id: 'alla', el: 'αλλά', fr: 'mais' },
     { id: 'echei', el: 'έχει', fr: 'il a ; il y a (le mot de « j’ai »)' },
     { id: 'ilios', forms: ['ήλιο'] }
   ],
   'dlg-4': [
     { id: 'kalispera', el: 'καλησπέρα', fr: 'bonsoir' },
-    { id: 'milao', el: 'μιλάω', fr: 'je parle', forms: ['μιλάς', 'μιλώ'] },
+    { id: 'milao', also: ['μιλώ'], el: 'μιλάω', fr: 'je parle', forms: ['μιλάς', 'μιλώ'] },
     { id: 'ellinika', el: 'ελληνικά', article: 'τα', fr: 'le grec (la langue)' },
     { id: 'ligo', el: 'λίγο', fr: 'un peu' },
     { id: 'mathaino', el: 'μαθαίνω', fr: 'j’apprends' },
@@ -86,9 +87,9 @@ GREC.words = {
   ],
   'dlg-5': [
     { id: 'echo', el: 'έχω', fr: 'j’ai', forms: ['έχεις', 'έχετε'] },
-    { id: 'aderfia', el: 'αδέρφια', article: 'τα', fr: 'frères et sœurs', forms: ['αδέλφια'] },
-    { id: 'aderfos', el: 'αδερφός', article: 'ο', fr: 'frère', forms: ['αδερφό', 'αδελφό'], base: true, seen: 'αδερφό', ask: 'frère (« j’ai un… »)' },
-    { id: 'aderfi', el: 'αδερφή', article: 'η', fr: 'sœur', forms: ['αδελφή'] },
+    { id: 'aderfia', also: ['αδέλφια'], el: 'αδέρφια', article: 'τα', fr: 'frères et sœurs', forms: ['αδέλφια'] },
+    { id: 'aderfos', also: ['αδελφό'], el: 'αδερφός', article: 'ο', fr: 'frère', forms: ['αδερφό', 'αδελφό'], base: true, seen: 'αδερφό', ask: 'frère (« j’ai un… »)' },
+    { id: 'aderfi', also: ['αδελφή'], el: 'αδερφή', article: 'η', fr: 'sœur', forms: ['αδελφή'] },
     { id: 'paidi', el: 'παιδί', article: 'το', fr: 'enfant', forms: ['παιδιά'], base: true, seen: 'παιδιά', ask: 'enfants' },
     { id: 'gios', el: 'γιος', article: 'ο', fr: 'fils' },
     { id: 'mou', el: 'μου', fr: 'mon ; ma', note: 'Se place après le nom : ο γιος **μου**.' },
@@ -144,18 +145,18 @@ GREC.words = {
   'dlg-9': [
     { id: 'treis', el: 'τρεις', fr: 'trois', note: '**τρία** au neutre.' },
     { id: 'magazi', el: 'μαγαζί', article: 'το', fr: 'magasin' },
-    { id: 'anoichtos', el: 'ανοιχτός', fr: 'ouvert', forms: ['ανοιχτό', 'ανοικτό'], base: true, seen: 'ανοιχτό', ask: 'ouvert (« le magasin est… »)' },
+    { id: 'anoichtos', also: ['ανοικτό'], el: 'ανοιχτός', fr: 'ouvert', forms: ['ανοιχτό', 'ανοικτό'], base: true, seen: 'ανοιχτό', ask: 'ouvert (« le magasin est… »)' },
     { id: 'tora', el: 'τώρα', fr: 'maintenant' },
     { id: 'kleistos', el: 'κλειστός', fr: 'fermé', forms: ['κλειστό'], base: true, seen: 'κλειστό', ask: 'fermé (« le magasin est… »)' },
     { id: 'anoigei', el: 'ανοίγει', fr: 'il ouvre' },
     { id: 'exi', el: 'έξι', fr: 'six' },
     { id: 'mechri', el: 'μέχρι', fr: 'jusqu’à' },
-    { id: 'tipota', el: 'τίποτα', fr: 'rien', forms: ['τίποτε'] },
+    { id: 'tipota', also: ['τίποτε'], el: 'τίποτα', fr: 'rien', forms: ['τίποτε'] },
     { id: 'gia', el: 'για', fr: 'pour' },
     { id: 'ypnos', el: 'ύπνος', article: 'ο', fr: 'sommeil', forms: ['ύπνο'], base: true, seen: 'ύπνο', ask: 'sommeil (« pour le… »)' }
   ],
   'dlg-10': [
-    { id: 'syngnomi', el: 'συγγνώμη', fr: 'pardon', forms: ['συγνώμη'] },
+    { id: 'syngnomi', also: ['συγνώμη'], el: 'συγγνώμη', fr: 'pardon', forms: ['συγνώμη'] },
     { id: 'paralia', el: 'παραλία', article: 'η', fr: 'plage' },
     { id: 'pigaine', el: 'πήγαινε', fr: 'va !' },
     { id: 'eftheia', el: 'ευθεία', fr: 'tout droit' },
@@ -166,7 +167,7 @@ GREC.words = {
     { id: 'yparchei', el: 'υπάρχει', fr: 'il existe ; il y a' },
     { id: 'ekei', el: 'εκεί', fr: 'là-bas' },
     { id: 'aristera', el: 'αριστερά', fr: 'à gauche' },
-    { id: 'diki-mou', el: 'δική μου', fr: 'à moi ; la mienne', forms: ['δικιά μου'] }
+    { id: 'diki-mou', also: ['δικιά μου'], el: 'δική μου', fr: 'à moi ; la mienne', forms: ['δικιά μου'] }
   ],
   'dlg-11': [
     { id: 'eisitirio', el: 'εισιτήριο', article: 'το', fr: 'billet' },
@@ -174,8 +175,8 @@ GREC.words = {
     { id: 'epistrofi', el: 'επιστροφή', article: 'η', fr: 'retour' },
     { id: 'fevgei', el: 'φεύγει', fr: 'il part' },
     { id: 'ploio', el: 'πλοίο', article: 'το', fr: 'bateau', note: 'Aussi **καράβι**, plus courant dans la vie de tous les jours.' },
-    { id: 'okto', el: 'οκτώ', fr: 'huit', forms: ['οχτώ'] },
-    { id: 'ftanei', el: 'φτάνει', fr: 'il arrive', forms: ['φθάνει'] },
+    { id: 'okto', also: ['οχτώ'], el: 'οκτώ', fr: 'huit', forms: ['οχτώ'] },
+    { id: 'ftanei', also: ['φθάνει'], el: 'φτάνει', fr: 'il arrive', forms: ['φθάνει'] },
     { id: 'an', el: 'αν', fr: 'si (à condition que)' },
     { id: 'aeras', el: 'αέρας', article: 'ο', fr: 'vent ; air', forms: ['αέρα'], base: true, seen: 'αέρα', ask: 'vent (« s’il y a du… »)' }
   ]

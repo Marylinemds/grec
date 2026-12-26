@@ -14,6 +14,7 @@
       finalTest: { passedOn: null, attempts: [] },
       transforms: {},     // « Je transforme une phrase » : id → [{ d, ok }], premières réponses
       words: null,        // « Mes mots » : id → suivi (voir words.js) ; null tant que rien n'a été repris
+      found: {},          // mots découverts à l'entraînement : id → date
       texts: {},          // textes lus : id → { d, found, of }, dernière lecture
       settings: { voiceURI: null, rate: 0.85 },
       quiz: null,         // test rapide après une leçon : { after, passed, ex, missed }

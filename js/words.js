@@ -11,13 +11,14 @@
   'use strict';
   var Compare = typeof require === 'function' ? require('./compare.js') : root.Compare;
 
-  var KEEP = 20, RECENT = 10, STREAK = 3;
+  var KEEP = 20, RECENT = 10, STREAK = 3, FRESH = 3;
   // Façon de répondre → moitié de la carte : d (dire) ou e (écrire).
   var SIDE = { o: 'd', i: 'd', c: 'd', e: 'e', h: 'e' };
 
   /*
     Tous les mots du cours, dans l'ordre des leçons :
-    { id, el, article, fr, ask, say (question et réponse de la carte rapide), note, base, quick, lesson (débloqué), learn (appris, ou null si seulement lu), forms }
+    { id, el, article, fr, ask, say (question et réponse de la carte rapide), note, also (autres réponses justes), base, quick,
+      lesson (débloqué), learn (appris, ou null si seulement lu), forms }
   */
   function build(G) {
     var list = [], byId = {}, single = {}, phrases = [];
@@ -30,7 +31,7 @@
     }
     G.course.forEach(function (lid) {
       (G.lessons[lid].words || []).forEach(function (x) {
-        var w = { id: x.id, el: x.el, article: x.article, fr: x.fr, ask: x.prompt || x.fr, say: x.el, note: x.note || null,
+        var w = { id: x.id, el: x.el, article: x.article, fr: x.fr, ask: x.prompt || x.fr, say: x.el, also: x.alts || [], note: x.note || null,
                   base: false, quick: true, lesson: lid, learn: x.keep ? lid : null, forms: [] };
         put(w); form(w, x.el);
         (x.alts || []).forEach(function (a) { form(w, a); });   // μπίρα compte pour μπύρα
@@ -38,7 +39,7 @@
       ((G.words || {})[lid] || []).forEach(function (x) {
         var w = byId[x.id];
         if (!w) {
-          w = { id: x.id, el: x.el, article: x.article, fr: x.fr, ask: x.ask || x.fr, say: x.seen || x.el, note: x.note || null,
+          w = { id: x.id, el: x.el, article: x.article, fr: x.fr, ask: x.ask || x.fr, say: x.seen || x.el, also: x.also || [], note: x.note || null,
                 base: !!x.base, quick: x.quick !== false, lesson: lid, learn: lid, forms: [] };
           put(w); form(w, x.el);
         }
@@ -125,28 +126,60 @@
   function percent(rec) { return rec && rec.n ? Math.round(100 * rec.k / rec.n) : null; }
 
   function unlocked(w, lessonsDone) { return !!lessonsDone[w.lesson]; }
-  function learned(w, lessonsDone) { return !!(w.learn && lessonsDone[w.learn]); }
-
-  // 'locked' (pas débloqué), 'read' (seulement lu), 'mastered', 'learning'
-  function status(w, rec, lessonsDone) {
-    if (!unlocked(w, lessonsDone)) return 'locked';
-    if (mastered(rec)) return 'mastered';
-    return learned(w, lessonsDone) ? 'learning' : 'read';
+  // Appris dans une leçon, ou découvert à l'entraînement (found : id → date). Sinon, il n'est jamais demandé.
+  function learned(w, lessonsDone, found) {
+    return !!(w.learn && lessonsDone[w.learn]) || !!(found && found[w.id] && unlocked(w, lessonsDone));
   }
 
-  // Cartes rapides (à dire) : seulement des mots appris, les moins maîtrisés d'abord, dans le désordre.
-  function pickCards(index, recs, lessonsDone, max, random) {
+  // 'locked' (pas débloqué), 'read' (seulement lu), 'mastered', 'learning'
+  function status(w, rec, lessonsDone, found) {
+    if (!unlocked(w, lessonsDone)) return 'locked';
+    if (mastered(rec)) return 'mastered';
+    return learned(w, lessonsDone, found) ? 'learning' : 'read';
+  }
+
+  // Mots de l'entraînement : débloqués, sauf les petits mots impossibles à deviner seuls.
+  function trainable(w, lessonsDone) { return w.quick && unlocked(w, lessonsDone); }
+
+  // Où en est la collection : { total, both, d, e (maîtrisés), leftD, leftE (à maîtriser à l'entraînement) }
+  function counts(index, recs, lessonsDone) {
+    var c = { total: 0, both: 0, d: 0, e: 0, leftD: 0, leftE: 0 };
+    index.list.forEach(function (w) {
+      if (!unlocked(w, lessonsDone)) return;
+      var d = sideMastered(half(recs[w.id], 'd')), e = sideMastered(half(recs[w.id], 'e'));
+      c.total++;
+      if (d) c.d++;
+      if (e) c.e++;
+      if (d && e) c.both++;
+      if (!d && trainable(w, lessonsDone)) c.leftD++;
+      if (!e && trainable(w, lessonsDone)) c.leftE++;
+    });
+    return c;
+  }
+
+  /*
+    Une série d'entraînement : { ids, fresh }. side : 'd' (dire) ou 'e' (écrire).
+    Les moins maîtrisés d'abord ; un mot auquel il ne manque qu'une réponse un autre jour attend demain ;
+    les mots maîtrisés en dernier. fresh : 3 mots jamais appris au plus, à découvrir avant d'être demandés,
+    dans l'ordre des leçons ; ils arrivent à la fin de la série.
+  */
+  function pickSeries(index, recs, o, random) {
     function weight(w) {
-      var r = half(recs[w.id], 'd');
-      return !r ? 0 : (sideMastered(r) ? 10 : 0) + recentRate(r);
+      var r = half(recs[w.id], o.side), m = missing(r);
+      if (!r) return 0;
+      if (!m.left) return 10 + recentRate(r);
+      return (m.otherDay && m.left === 1 && r.h[r.h.length - 1].d === o.today ? 5 : 0) + recentRate(r);
     }
     function shuffled(l) {
       return l.map(function (x) { return { x: x, r: random() }; })
         .sort(function (a, b) { return a.r - b.r; }).map(function (y) { return y.x; });
     }
-    var pool = shuffled(index.list.filter(function (w) { return w.quick && learned(w, lessonsDone); }));
-    pool.sort(function (a, b) { return weight(a) - weight(b); });
-    return shuffled(pool.slice(0, max)).map(function (w) { return w.id; });
+    var all = index.list.filter(function (w) { return trainable(w, o.done); });
+    var fresh = all.filter(function (w) { return !learned(w, o.done, o.found); }).slice(0, FRESH);
+    var known = shuffled(all.filter(function (w) { return learned(w, o.done, o.found); }))
+      .sort(function (a, b) { return weight(a) - weight(b); }).slice(0, o.max - fresh.length);
+    function id(w) { return w.id; }
+    return { ids: shuffled(known).concat(fresh).map(id), fresh: fresh.map(id) };
   }
 
   // Première ouverture : reprendre les tests à froid déjà faits sur les mots de l'alphabet.
@@ -180,7 +213,7 @@
   }
 
   var api = { build: build, spot: spot, credit: credit, readText: readText, record: record, half: half, missing: missing, sideMastered: sideMastered, split: split, mastered: mastered, percent: percent,
-              unlocked: unlocked, learned: learned, status: status, pickCards: pickCards, fromHistory: fromHistory };
+              unlocked: unlocked, learned: learned, status: status, counts: counts, pickSeries: pickSeries, fromHistory: fromHistory };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Words = api;
 })(this);

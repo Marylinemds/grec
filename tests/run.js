@@ -609,8 +609,10 @@ test('une séance en cours sauvegardée se recharge', function () {
 console.log('\nMes mots');
 
 var W = require('../js/words.js');
+var H = require('../js/hints.js');
 var WX = W.build(G);
 function toks(text, bad) { return C.basic(text).split(' ').map(function (k) { return { k: k, ok: (bad || []).indexOf(k) === -1 }; }); }
+function series(recs, o) { return W.pickSeries(WX, recs, Object.assign({ side: 'd', max: 10, today: '2027-01-09' }, o), Math.random); }
 function answers(list) { return list.reduce(function (r, x) { return W.record(r, x[0], x[1], x[2]); }, null); }
 var ALL = {}; G.course.forEach(function (id) { ALL[id] = '2027-01-01'; });
 
@@ -646,15 +648,21 @@ test('deux cartes rapides n’ont jamais la même question', function () {
   var q = WX.list.filter(function (w) { return w.quick && w.learn; }).map(function (w) { return w.ask; });
   assert.strictEqual(new Set(q).size, q.length);
 });
-test('débloqués : seulement les leçons faites ; un mot seulement lu n’est jamais demandé', function () {
+test('débloqués : seulement les leçons faites ; un mot seulement lu est découvert avant d’être demandé', function () {
   var done = { 'alpha-1': '2027-01-01' };
   var open = WX.list.filter(function (w) { return W.unlocked(w, done); });
   assert.strictEqual(open.length, G.lessons['alpha-1'].words.length);
-  var ids = W.pickCards(WX, {}, done, 20, Math.random);
-  assert.strictEqual(ids.slice().sort().join(), 'atomo,kati,meta,moketa,nota');
+  var s = series({}, { done: done });
+  assert.strictEqual(s.ids.slice().sort().join(), 'atomo,kano,kati,komma,meta,moketa,nota,tokio');
+  assert.strictEqual(s.fresh.length, 3);
+  assert.deepStrictEqual(s.ids.slice(-3), s.fresh, 'découverts d’abord, demandés à la fin');
+  var found = {}; s.fresh.forEach(function (id) { found[id] = '2027-01-02'; });
+  assert.strictEqual(series({}, { done: done, found: found }).fresh.length, 0);
+  assert.strictEqual(W.status(WX.byId.kano, null, done, { kano: '2027-01-02' }), 'learning');
+  assert.strictEqual(W.status(WX.byId.kalimera, null, done, { kalimera: '2027-01-02' }), 'locked');
   assert.strictEqual(W.status(WX.byId.kano, null, done), 'read');
   assert.strictEqual(W.status(WX.byId.kalimera, null, done), 'locked');
-  assert.deepStrictEqual(W.pickCards(WX, {}, {}, 20, Math.random), []);
+  assert.deepStrictEqual(series({}, { done: {} }).ids, []);
 });
 test('phrase ratée : seul le mot manquant est compté faux', function () {
   var r = C.wordResults('Το Παρίσι είναι μεγαλο! αρέσει;', 'Το Παρίσι είναι μεγάλο! Σου αρέσει;');
@@ -727,15 +735,71 @@ test('ancien suivi : chaque réponse va dans sa moitié, une seule fois', functi
   assert.strictEqual(W.percent(s.atomo.d), 67);
   assert.deepStrictEqual(W.split(s), s);
 });
-test('cartes : 20 au plus, sans doublon, les moins maîtrisées d’abord', function () {
+test('série : 10 mots, sans doublon, les moins maîtrisés d’abord, 3 nouveaux au plus', function () {
   var recs = {}, good = answers([[true, '2027-01-01', 'o'], [true, '2027-01-01', 'c'], [true, '2027-01-02', 'c']]);
   WX.list.forEach(function (w) { recs[w.id] = good; });
   recs.nero = answers([[false, '2027-01-01', 'o']]);
   delete recs.krasi;
-  var ids = W.pickCards(WX, recs, ALL, 20, Math.random);
-  assert.strictEqual(new Set(ids).size, 20);
-  assert.ok(ids.indexOf('nero') !== -1 && ids.indexOf('krasi') !== -1);
-  ids.forEach(function (id) { assert.ok(WX.byId[id].quick, id); });
+  for (var k = 0; k < 20; k++) {
+    var s = series(recs, { done: ALL });
+    assert.strictEqual(new Set(s.ids).size, 10);
+    assert.strictEqual(s.fresh.length, 3);
+    assert.ok(s.ids.indexOf('nero') !== -1 && s.ids.indexOf('krasi') !== -1);
+    s.ids.forEach(function (id) { assert.ok(WX.byId[id].quick, id); });
+  }
+});
+test('série : dire et écrire se choisissent séparément ; un mot qui attend demain laisse sa place', function () {
+  var recs = {}, all = {}, e3 = [[true, '2027-01-01', 'e'], [true, '2027-01-01', 'e'], [true, '2027-01-02', 'e']];
+  WX.list.forEach(function (w) { all[w.id] = '2027-01-01'; recs[w.id] = answers(e3); });
+  recs.nero = answers(e3.concat([[true, '2027-01-01', 'c'], [true, '2027-01-02', 'c'], [true, '2027-01-03', 'c']]));
+  assert.ok(series(recs, { done: ALL, found: all }).ids.indexOf('nero') === -1);
+  recs = {}; WX.list.forEach(function (w) { recs[w.id] = answers([[true, '2027-01-08', 'e']]); });
+  recs.nero = answers([[true, '2027-01-09', 'e'], [true, '2027-01-09', 'e']]);
+  assert.ok(series(recs, { done: ALL, found: all, side: 'e' }).ids.indexOf('nero') === -1);
+});
+test('tout le dictionnaire peut être maîtrisé avec le seul entraînement, sauf θα, σε et les articles', function () {
+  var recs = {}, found = {}, day = '2027-01-01', n = 0;
+  ['d', 'e'].forEach(function (side) {
+    for (var i = 0; i < 400; i++) {
+      if (i % 5 === 0) day = S.addDays(day, 1);
+      var c = W.counts(WX, recs, ALL);
+      if (!(side === 'd' ? c.leftD : c.leftE)) break;
+      var s = series(recs, { done: ALL, found: found, side: side, today: day });
+      s.fresh.forEach(function (id) { found[id] = day; });
+      s.ids.forEach(function (id) { recs[id] = W.record(recs[id], n++ % 7 !== 0, day, side === 'd' ? 'c' : 'e'); });
+    }
+  });
+  var end = W.counts(WX, recs, ALL);
+  assert.ok(end.both > 0.9 * (end.total - 3), JSON.stringify(end));
+  assert.strictEqual(WX.list.filter(function (w) { return !w.quick; }).length, 3);
+});
+test('écrire un mot seul : la forme de la leçon et ses variantes sont justes, avec au moins deux indices', function () {
+  WX.list.filter(function (w) { return w.quick; }).forEach(function (w) {
+    var spec = { kind: 'word', el: w.say, article: w.say === w.el ? w.article : null, alts: w.also };
+    assert.ok(C.check(w.say, spec).ok, w.id);
+    w.also.forEach(function (a) { assert.ok(C.check(a, spec).ok, w.id + ' : ' + a); });
+    var hs = H.list(spec);
+    assert.ok(hs.length >= 2, w.id);
+    hs.forEach(function (x) { assert.ok(!C.check(x.text, spec).ok, w.id + ' : ' + x.text); });
+    assert.ok(!/[α-ωά-ώ]/i.test(H.sound(w.say)), w.id + ' ' + H.sound(w.say));
+  });
+  assert.ok(!C.check('ελληνικός', { kind: 'word', el: 'ελληνικό' }).ok);
+});
+test('son généré : le même que les indices écrits à la main', function () {
+  var diff = [];
+  G.course.forEach(function (l) { (G.lessons[l].words || []).filter(function (w) { return w.keep; }).forEach(function (w) {
+    if (H.sound(w.el).toLowerCase() !== (w.sound || w.hint).toLowerCase()) diff.push(w.id);
+  }); });
+  assert.deepStrictEqual(diff, ['meta']);   // è écrit « é » à la main
+  assert.strictEqual(H.sound('συγγνώμη'), 'sighNOmi');
+  assert.strictEqual(H.sound('Πώς σε λένε;'), 'pos sè LÈnè');
+  assert.strictEqual(H.gaps('με λένε'), 'μ _   λ _ ν _');
+});
+test('accueil : comptes des mots maîtrisés et restants', function () {
+  var done = { 'alpha-1': '2027-01-01' };
+  var e3 = [[true, '2027-01-01', 'e'], [true, '2027-01-01', 'e'], [true, '2027-01-02', 'e']];
+  assert.deepStrictEqual(W.counts(WX, { nota: answers(e3) }, done), { total: 8, both: 0, d: 0, e: 1, leftD: 8, leftE: 7 });
+  assert.deepStrictEqual(W.counts(WX, {}, {}), { total: 0, both: 0, d: 0, e: 0, leftD: 0, leftE: 0 });
 });
 test('ancienne sauvegarde : l’historique est repris sans rien changer au reste', function () {
   var items = { atomo: { stage: 1, history: [{ d: '2027-01-02', ok: true }, { d: '2027-01-05', ok: false }] }, 'kaf-1': { stage: 0, history: [{ d: '2027-01-05', ok: true }] } };
@@ -749,7 +813,6 @@ test('ancienne sauvegarde : l’historique est repris sans rien changer au reste
 
 console.log('\nIndices');
 
-var H = require('../js/hints.js');
 test('mot à trous : une lettre ou un son sur deux, un trait par lettre cachée', function () {
   assert.strictEqual(H.gaps('γκαρσόνι'), 'γκ _ ρ _ ό _ ι');
   assert.strictEqual(H.gaps('και'), 'κ _ _');
@@ -807,6 +870,13 @@ test('dire : l’indice donne seulement le premier son', function () {
   G.course.forEach(function (l) {
     (G.lessons[l].words || []).filter(function (w) { return w.keep; }).forEach(function (w) { assert.ok(H.first({ kind: 'word', sound: w.sound || w.hint })[0].text, w.id); });
     (G.lessons[l].lines || []).forEach(function (x) { assert.ok(H.first({ kind: 'line', audio: C.reference(x) })[0].text, x.id); });
+  });
+});
+
+test('aucune fonction de l’application n’est définie deux fois', function () {
+  fs.readdirSync(path.join(root, 'js')).forEach(function (f) {
+    var names = fs.readFileSync(path.join(root, 'js', f), 'utf8').match(/^  function \w+/gm) || [];
+    names.forEach(function (n, i) { assert.strictEqual(names.indexOf(n), i, f + ' :' + n); });
   });
 });
 

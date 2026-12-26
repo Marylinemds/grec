@@ -11,7 +11,7 @@ fonts/                GFS Didot (SIL Open Font License)
 js/srs.js             review schedule, 80 % rule, "acquis" rule (pure functions)
 js/compare.js         answer checking: accents, final sigma, variants, common mistakes
 js/rounds.js          correction rounds: mistakes come back hidden until all correct; only the first try counts
-js/words.js           « Mes mots »: unlocked words, accuracy, mastery, choice of speed cards (pure functions)
+js/words.js           « Mes mots »: unlocked words, accuracy, mastery, choice of training words (pure functions)
 js/hints.js           hints for typed answers (pure functions)
 js/keyboard.js        on-screen Greek keyboard
 js/storage.js         saving on the device, export / import
@@ -69,17 +69,23 @@ Every word and line has two separate challenges, each with its own review schedu
 
 Older saves had one schedule per item: both challenges start from that level (`SRS.split`, `Words.split`), and a copy of the old save stays on the device under `grec-progression-v1-avant-dire-ecrire`.
 
-## « Mes mots » and the speed cards
+## Home page
+
+There is no tab bar. The home page shows the mastered words, the next step (`upcoming` in `js/app.js`: session in progress, reviews, lesson in progress, final test, quick test, next lesson) and one tile per section. Every other page starts with « ‹ Accueil ».
+
+## « Mes mots » and the training
 
 Every first answer in the cold test, the quick test and the final dictation counts for each word it contains. If one word is missing from a typed line, only that word is counted wrong. A line said aloud and missed counts for nothing, because the app cannot know which word was missing. Lesson exercises do not count.
 
-The speed cards ask only for forms seen in a lesson. They count for the « Dire » half of the words, never for the review schedule.
+« Dire » and « Écrire » on the home page train the words of the collection, independently of the lessons, in series of 10, least mastered first (`Words.pickSeries`). « Dire » uses flip cards, « Écrire » typed answers with hints. They ask only for forms seen in a lesson, and count for the words, never for the review schedule.
+
+A word that was only read in a lesson is shown first (« Découvrir »: meaning, sound, audio), 3 at most per series, and asked at the end of that series (`found` in the save). θα, σε and the articles cannot be guessed alone: they only count inside sentences.
 
 A word has two halves, « Dire » and « Écrire ». A half is mastered with 3 right answers in a row, on at least 2 different days, without a hint. The word is mastered when both halves are. Cold tests from before the collection show in both halves but do not count towards mastery, because the app does not know whether they were said or written.
 
 ## Hints
 
-In the cold test, the quick test and the lesson exercises, « Indice » helps in three steps. For a word: its sound (`sound`, or `hint`), its tricky letters (`tip`), then the word with gaps. For a line: first letters, first halves, then one word missing. Line hints and gaps are automatic. When the item is to be said, the only hint is its first sound.
+In the cold test, the quick test and the lesson exercises, « Indice » helps in three steps. For a word: its sound (`sound`, or `hint`), its tricky letters (`tip`), then the word with gaps. For a line: first letters, first halves, then one word missing. Line hints and gaps are automatic. A word without `sound` or `tip` gets generated ones (`Hints.sound`, `Hints.tip`). When the item is to be said, the only hint is its first sound.
 
 A right answer with a hint counts as right for the 80 % rule. In the cold test the item comes back the next day, and a success alone then restores its interval. It never counts towards « acquis », « Ce que je sais dire et écrire » or a mastered word.
 
@@ -103,7 +109,7 @@ To test the schedule, add `?jour=2027-01-15` before the `#` in the address (for 
 node tests/run.js
 ```
 
-These cover the review schedule (1, 3, 7, 21, 60 days; a miss comes back the next day), the 80 % rule, the quick test before each new lesson (no daily limit, never changes the schedule), the "green after two successes 7 days apart" rule, answer checking, variants and common mistakes, the strict dictation, and the course content: 24 letters, 5 kept words per lesson, final-test reading words that never appear in the lessons, dictation words that were all learned, sentences to transform (one word changed, only learned words), « Mes mots » (every dialogue word is there, speed cards never ask for an unseen form, accuracy word by word, mastery), and audio for every word and line.
+These cover the review schedule (1, 3, 7, 21, 60 days; a miss comes back the next day), the 80 % rule, the quick test before each new lesson (no daily limit, never changes the schedule), the "green after two successes 7 days apart" rule, answer checking, variants and common mistakes, the strict dictation, and the course content: 24 letters, 5 kept words per lesson, final-test reading words that never appear in the lessons, dictation words that were all learned, sentences to transform (one word changed, only learned words), « Mes mots » (every dialogue word is there, training never asks for an unseen form, accuracy word by word, mastery), and audio for every word and line.
 
 ## Putting it on your phone (GitHub Pages)
 
