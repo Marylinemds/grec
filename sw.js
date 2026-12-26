@@ -21,11 +21,16 @@ Object.keys(GREC.audio).forEach(function (t) {
 function abs(u) { return new URL(u, self.registration.scope).href; }
 
 // L'audio par paquets : si le réseau coupe, ce qui est déjà gardé reste, et la visite suivante reprend à la suite.
-// Un paquet raté est redemandé trois fois, après 2, 4 puis 6 secondes.
+// Un paquet raté, ou bloqué plus de 45 s, est redemandé trois fois, après 2, 4 puis 6 secondes.
+// « no-store » : sinon un son touché pendant son téléchargement ici attendrait la fin de celui-ci.
 function inBatches(c, urls, tries) {
   if (!urls.length) return Promise.resolve();
   tries = tries || 0;
-  return c.addAll(urls.slice(0, 40)).then(function () { return inBatches(c, urls.slice(40)); }, function (e) {
+  var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 45000);
+  return c.addAll(urls.slice(0, 20).map(function (u) {
+    return new Request(u, { cache: 'no-store', signal: stop.signal });
+  })).then(function () { clearTimeout(timer); return inBatches(c, urls.slice(20)); }, function (e) {
+    clearTimeout(timer);
     if (tries === 3) throw e;
     return new Promise(function (ok) { setTimeout(ok, 2000 * (tries + 1)); }).then(function () { return inBatches(c, urls, tries + 1); });
   });

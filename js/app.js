@@ -160,7 +160,7 @@
     function btn(lbl, slow, aria) {
       var b = h('button', { class: 'play' + (opts.mini ? ' mini' : '') + (slow ? ' slow' : ''), type: 'button', 'aria-label': aria }, lbl);
       b.addEventListener('click', function () {
-        Speech.speak(text, { slow: slow }).then(function (r) {
+        Speech.speak(text, { slow: slow, waiting: function (on) { b.textContent = !on ? lbl : lbl.length < 5 ? '…' : 'Chargement…'; } }).then(function (r) {
           b.textContent = r === 'error' ? 'Audio indisponible' : lbl;
         });
       });

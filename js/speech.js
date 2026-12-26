@@ -24,25 +24,44 @@
   }
 
   // Résultat : 'ok' (écouté jusqu'au bout), 'stopped' (interrompu) ou 'error' (fichier introuvable).
+  // opts : slow ; waiting(oui) prévient quand le son tarde, puis quand il démarre.
   function speak(text, opts) {
     halt();
     var src = file(text, opts && opts.slow);
     if (!src) return Promise.resolve('error');
     if (!player) { player = new Audio(); player.preload = 'auto'; }
     return new Promise(function (resolve) {
+      var timers = [], waiting = false;
+      function wait(on) {
+        if (waiting === on) return;
+        waiting = on;
+        if (opts && opts.waiting) opts.waiting(on);
+      }
+      function late(ms, fn) { timers.push(setTimeout(function () { if (finish === done && player.readyState < 2) fn(); }, ms)); }
+      function start(url) {
+        player.src = url;
+        player.defaultPlaybackRate = player.playbackRate = opts && opts.slow ? 1 : settings.rate / NORMAL;
+        var p = player.play();
+        // AbortError après un nouvel essai : c'est l'ancien chargement qui s'arrête, pas le son.
+        if (p) p.catch(function (e) { if (player.src.slice(-url.length) === url) done(e && e.name === 'NotSupportedError' ? 'error' : 'stopped'); });
+      }
       var done = function (result) {
         if (finish !== done) return;
         finish = null;
-        player.onended = player.onerror = null;
+        timers.forEach(clearTimeout);
+        wait(false);
+        player.onended = player.onerror = player.onplaying = null;
         resolve(result);
       };
       finish = done;
       player.onended = function () { done('ok'); };
       player.onerror = function () { done('error'); };
-      player.src = src;
-      player.defaultPlaybackRate = player.playbackRate = opts && opts.slow ? 1 : settings.rate / NORMAL;
-      var p = player.play();
-      if (p) p.catch(function (e) { done(e && e.name === 'NotSupportedError' ? 'error' : 'stopped'); });
+      player.onplaying = function () { wait(false); };
+      start(src);
+      late(400, function () { wait(true); });
+      // Rien reçu au bout de 3 s : la demande est bloquée, on en refait une autre (adresse différente, même fichier).
+      late(3000, function () { if (player.readyState === 0) start(src + '?essai=2'); });
+      late(15000, function () { player.pause(); done('error'); });
     });
   }
 
