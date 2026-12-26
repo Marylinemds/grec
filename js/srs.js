@@ -64,11 +64,35 @@
     return item.due <= today && !(last && last.d === today);
   }
 
-  // Identifiants à revoir aujourd'hui, les plus en retard d'abord.
+  /*
+    Dire et écrire : deux défis, deux calendriers. « id » est l'élément à écrire, « id:dire » le même à dire.
+  */
+  var SAY = ':dire';
+  function isSay(key) { return key.slice(-SAY.length) === SAY; }
+  function base(key) { return isSay(key) ? key.slice(0, -SAY.length) : key; }
+  function sayKey(id) { return base(id) + SAY; }
+  function other(key) { return isSay(key) ? base(key) : sayKey(key); }
+
+  function sayFirst(a, b) { return (isSay(a) ? 0 : 1) - (isSay(b) ? 0 : 1); }
+
+  /*
+    Ce qu'il faut revoir aujourd'hui : d'abord à dire, puis à écrire, les plus en retard d'abord.
+    Jamais les deux défis d'un même élément le même jour (l'un donnerait la réponse de l'autre) :
+    le plus en retard passe, « dire » à égalité ; l'autre attend le lendemain.
+  */
   function dueIds(items, today) {
+    function waits(key) {
+      var o = items[other(key)];
+      if (!o) return false;
+      var last = lastReview(o);
+      if (last && last.d === today && !isDue(o, today)) return true;
+      if (!isDue(o, today)) return false;
+      return o.due !== items[key].due ? o.due < items[key].due : !isSay(key);
+    }
     return Object.keys(items)
-      .filter(function (id) { return isDue(items[id], today); })
+      .filter(function (id) { return isDue(items[id], today) && !waits(id); })
       .sort(function (a, b) {
+        if (sayFirst(a, b)) return sayFirst(a, b);
         if (items[a].due !== items[b].due) return items[a].due < items[b].due ? -1 : 1;
         return a < b ? -1 : a > b ? 1 : 0;
       });
@@ -100,8 +124,9 @@
     return !!(last && last.ok && !last.h);
   }
 
+  // Un élément est acquis quand on sait le dire et l'écrire.
   function canDoStatus(ids, items) {
-    var solid = ids.filter(function (id) { return isSolid(items[id]); }).length;
+    var solid = ids.filter(function (id) { return isSolid(items[id]) && isSolid(items[sayKey(id)]); }).length;
     return { solid: solid, total: ids.length, green: ids.length > 0 && solid === ids.length };
   }
 
@@ -124,9 +149,34 @@
     var day = (state.days || {})[today];
     if (!day || !ids.length || !decision(day.tested, day.correct).newAllowed) return false;
     return ids.every(function (id) {
-      var last = (state.items || {})[id] && lastReview(state.items[id]);
-      return !!last && last.d === today;
+      return [id, sayKey(id)].some(function (k) {
+        var last = (state.items || {})[k] && lastReview(state.items[k]);
+        return !!last && last.d === today;
+      });
     });
+  }
+
+  /*
+    Ancienne progression (un seul calendrier par élément) : les deux défis partent du même niveau.
+    Une séance ou un test rapide en cours continue : ce qui n'a pas encore été demandé est réparti.
+    Modifie l'état. Renvoie true si quelque chose a changé ; sans effet la fois suivante.
+  */
+  function split(state) {
+    var changed = false;
+    Object.keys(state.items).forEach(function (id) {
+      if (isSay(id) || state.items[sayKey(id)]) return;
+      state.items[sayKey(id)] = JSON.parse(JSON.stringify(state.items[id]));
+      changed = true;
+    });
+    if (!changed) return false;
+    function remap(ex, says) {
+      if (!ex || ex.round !== 1) return;
+      ex.queue = ex.queue.map(function (id, i) { return i >= ex.pos && says(i) ? sayKey(id) : id; });
+      ex.items = ex.queue.slice();
+    }
+    if (state.session) remap(state.session.test, function () { return true; });
+    if (state.quiz) remap(state.quiz.ex, function (i) { return i % 2 === 0; });
+    return true;
   }
 
   /*
@@ -154,20 +204,36 @@
     Éléments du test rapide, dans le désordre : toute la dernière leçon, complétée jusqu'à 10
     par des éléments plus anciens. D'abord ceux qui ont été ratés (au test rapide précédent
     ou à la dernière révision), puis les moins avancés dans le calendrier.
+    Une moitié est à dire, l'autre à écrire. Un défi raté revient sous la même forme, et un élément
+    déjà vu aujourd'hui garde la forme du jour.
     Le test rapide ne modifie jamais les éléments : le calendrier et « acquis » l'ignorent.
   */
-  function quizItems(ids, items, missed, random) {
+  function quizItems(ids, items, missed, random, today) {
+    function halves(id) { return [sayKey(id), id]; }
+    function wasMissed(k) { return missed.indexOf(k) !== -1; }
     function weight(id) {
-      var last = lastReview(items[id]);
-      return missed.indexOf(id) !== -1 || (last && (!last.ok || last.h)) ? -1 : items[id].stage;
+      return Math.min.apply(null, halves(id).filter(function (k) { return items[k]; }).map(function (k) {
+        var last = lastReview(items[k]);
+        return wasMissed(k) || (last && (!last.ok || last.h)) ? -1 : items[k].stage;
+      }));
     }
     function shuffled(list) {
       return list.map(function (id) { return { id: id, r: random() }; })
         .sort(function (a, b) { return a.r - b.r; }).map(function (x) { return x.id; });
     }
-    var older = shuffled(Object.keys(items).filter(function (id) { return ids.indexOf(id) === -1; }))
+    var older = shuffled(Object.keys(items).filter(function (id) { return !isSay(id) && ids.indexOf(id) === -1; }))
       .sort(function (a, b) { return weight(a) - weight(b); });
-    return shuffled(ids.concat(older.slice(0, Math.max(0, QUIZ_SIZE - ids.length))));
+    var says = 0, writes = 0, free = [], out = [];
+    function put(key) { if (isSay(key)) says++; else writes++; out.push(key); }
+    shuffled(ids.concat(older.slice(0, Math.max(0, QUIZ_SIZE - ids.length)))).forEach(function (id) {
+      var forced = halves(id).filter(wasMissed)[0] || halves(id).filter(function (k) {
+        var last = items[k] && lastReview(items[k]);
+        return last && last.d === today;
+      })[0];
+      if (forced) put(forced); else free.push(id);
+    });
+    free.forEach(function (id) { put(says <= writes ? sayKey(id) : id); });
+    return out.sort(sayFirst);
   }
 
   function lessonsOn(lessonsDone, day) {
@@ -194,6 +260,7 @@
   }
 
   var api = {
+    isSay: isSay, base: base, sayKey: sayKey, split: split,
     INTERVALS: INTERVALS, localDate: localDate, addDays: addDays, daysBetween: daysBetween,
     newItem: newItem, review: review, isDue: isDue, dueIds: dueIds, decision: decision,
     isSolid: isSolid, isProducible: isProducible, canDoStatus: canDoStatus,

@@ -69,6 +69,7 @@
     st = Storage.load();
     Speech.configure(st.settings);
     buildIndex();
+    if (Object.keys(st.items).some(function (id) { return !SRS.isSay(id) && !st.items[SRS.sayKey(id)]; })) Storage.backup();
     startWords();
     // Une leçon déjà terminée n'a plus de progression en cours.
     if (st.lessonProgress && st.lessonsDone[st.lessonProgress.id] && st.lessonProgress.step < 4) st.lessonProgress = null;
@@ -85,10 +86,14 @@
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () {});
   }
 
-  // Première ouverture de la collection : les tests à froid déjà faits sont repris.
+  /*
+    Première ouverture de la collection : les tests à froid déjà faits sont repris.
+    Puis dire et écrire sont séparés, dans les révisions comme dans les mots.
+  */
   function startWords() {
-    if (st.words) return;
-    st.words = Words.fromHistory(WORDS, st.items);
+    if (!st.words) st.words = Words.fromHistory(WORDS, st.items);
+    st.words = Words.split(st.words);
+    SRS.split(st);
     save();
   }
 
@@ -237,7 +242,8 @@
       h('p', { class: 'muted' }, 'Bienvenue. Quelques mots sur la méthode, une seule fois.'),
       h('div', { class: 'card' },
         h('ul', null,
-          h('li', null, 'Vous retrouvez le grec de mémoire, à l’écrit ou à voix haute, avant de voir la réponse. Pas de choix multiples.'),
+          h('li', null, 'Vous retrouvez le grec de mémoire, avant de voir la réponse. Pas de choix multiples.'),
+          h('li', null, 'Dire et écrire sont deux défis séparés : chacun a ses propres révisions, jamais le même jour pour un même mot.'),
           h('li', null, 'Chaque séance commence par un test à froid de ce que vous avez appris, à intervalles croissants (1, 3, 7, 21, 60 jours).'),
           h('li', null, 'Avant chaque nouvelle leçon, un test rapide sur la précédente. À 80 % de réussite, la suivante s’ouvre ; sinon, vous reprenez vos erreurs et vous le repassez.'),
           h('li', null, 'Peu de choses nouvelles à la fois : environ 5 par leçon. Autant de leçons par jour que vous voulez.'),
@@ -254,6 +260,11 @@
 
   function sessionInProgress() {
     return !!(st.session && st.session.day === today && st.session.phase !== 'fin');
+  }
+
+  function dueSplit(keys) {
+    var says = keys.filter(SRS.isSay).length, writes = keys.length - says;
+    return [says ? says + ' à dire' : '', writes ? writes + ' à écrire' : ''].filter(Boolean).join(', ');
   }
 
   function viewHome() {
@@ -277,6 +288,7 @@
       h('p', { class: 'muted' }, fmtDate(today, true)),
       h('h1', null, inProgress ? 'Séance en cours'
         : due.length ? plural(due.length, 'élément à revoir', 'éléments à revoir') : 'Rien à revoir aujourd’hui'),
+      due.length && !inProgress ? h('p', { class: 'muted' }, dueSplit(due)) : null,
       h('p', null, lessonLine),
       h('button', { class: 'primary block', onclick: function () {
         if (!inProgress) { st.session = null; save(); }
@@ -311,7 +323,7 @@
       if (!c || (cfg.finished && cfg.finished(s))) { cfg.done(); return; }
       if (c.type === 'pause') {
         mount(cfg.head(), roundLine(s, c),
-          pauseCard(Rounds.pauseCandidate(s, c.id), c.id, function () { cfg.set(Rounds.pauseDone(cfg.get())); render(); }),
+          pauseCard(SRS.base(Rounds.pauseCandidate(s, c.id) || '') || null, SRS.base(c.id), function () { cfg.set(Rounds.pauseDone(cfg.get())); render(); }),
           stopLink(cfg.stop));
         return;
       }
@@ -378,7 +390,6 @@
       locked = true;
       var r = Compare.check(input.value, o.spec);
       field.disable(); check.remove();
-      if (o.extra) o.extra.remove();
       if (hints) hints.close();
       onAnswer(r.ok, { answer: input.value, matched: r.matched, hint: !!(hints && hints.used()) });
       if (!r.ok) say(o.audio);
@@ -396,26 +407,26 @@
       o.dictation ? playBtn(o.audio, '▶ Écouter') : null,
       o.wordAudio ? playBtn(o.audio, '▶ Écouter le mot', { mini: true }) : null,
       field.wrap, check, out]);
-    var hints = o.hints ? hintBox(o.hints, o.hintNote, input) : null;
+    var hints = o.hints ? hintBox(Hints.list(o.hints), o.hints.kind === 'word', o.hintNote, input) : null;
     if (hints) input.after(hints.box);
     if (o.dictation) say(o.audio);
     focusSoon(input);
     return card;
   }
 
-  // Bouton « Indice », entre le champ et le clavier : chaque toucher aide un peu plus.
-  function hintBox(spec, note, input) {
-    var list = Hints.list(spec), n = 0;
+  // Bouton « Indice » : chaque toucher aide un peu plus. keep : garder les indices précédents à l'écran.
+  function hintBox(list, keep, note, input) {
+    var n = 0;
     var zone = h('div', { 'aria-live': 'polite' });
     var btn = h('button', { class: 'play mini', type: 'button', onclick: more }, 'Indice');
     function more() {
       var x = list[n++];
-      if (spec.kind === 'line') zone.innerHTML = '';   // chaque indice contient le précédent
+      if (!keep) zone.innerHTML = '';   // phrase : chaque indice contient le précédent
       add(zone, x.kind === 'tip' ? md(x.text, 'p') : h('p', { class: x.kind === 'greek' ? 'gr hint-greek' : 'hint-sound' }, x.text));
       if (n === 1 && note) box.appendChild(h('p', { class: 'muted small-text' }, note));
       if (n < list.length) btn.textContent = 'Autre indice (' + (list.length - n) + ')';
       else btn.remove();
-      input.focus({ preventScroll: true });
+      if (input) input.focus({ preventScroll: true });
     }
     var box = h('div', { class: 'hints' }, zone, btn);
     return { box: box, used: function () { return n > 0; }, close: function () { if (n) btn.remove(); else box.remove(); } };
@@ -423,7 +434,7 @@
 
   /*
     Réponse auto-évaluée (lire, dire à voix haute) : on révèle, puis « Juste » / « Raté ».
-    o : { prompt (nœud), revealLabel, reveal() → nœuds, audio, yes, no, again }
+    o : { prompt (nœud), revealLabel, reveal() → nœuds, audio, yes, no, again, hints (hintBox) }
   */
   function selfCard(o, onAnswer, next) {
     var card = h('div', { class: 'card' + (o.center ? ' center' : '') });
@@ -431,6 +442,7 @@
     var btn = h('button', { class: 'play block' }, o.revealLabel);
     btn.addEventListener('click', function () {
       btn.remove();
+      if (o.hints) o.hints.close();
       say(o.audio);
       add(zone, [o.reveal(),
         playBtn(o.audio, '▶ Réécouter', { mini: true }),
@@ -452,39 +464,31 @@
         nextBtn]);
       focusSoon(nextBtn);
     }
-    add(card, [o.prompt, btn, zone]);
+    add(card, [o.prompt, o.hints ? o.hints.box : null, btn, zone]);
     return card;
   }
 
-  // Rappel à froid : tapé ou à voix haute (bascule possible avant de répondre).
-  function recallCard(spec, onAnswer, next, hintNote) {
-    var holder = h('div');
-    function render() {
-      holder.innerHTML = '';
-      var spoken = st.settings.answerMode === 'speak';
-      var toggle = h('button', { class: 'link small-text', type: 'button', onclick: function () {
-        st.settings.answerMode = spoken ? 'type' : 'speak'; save(); render();
-      } }, spoken ? 'Répondre en tapant' : 'Répondre à voix haute');
-      var card;
-      if (spoken) {
-        card = selfCard({
-          prompt: [spec.who ? h('div', { class: 'speaker' }, spec.who) : null,
-                   h('p', { class: 'prompt' }, spec.fr),
-                   h('p', { class: 'muted' }, 'Dites-le à voix haute, puis écoutez.')],
-          revealLabel: '▶ Écouter et voir la réponse',
-          reveal: function () { return [h('div', { class: 'label' }, 'Réponse'), h('div', { class: 'answer' }, spec.audio)]; },
-          audio: spec.audio,
-          question: 'Aviez-vous dit la même chose ?'
-        }, function (ok) { toggle.remove(); onAnswer(ok); }, next);
-      } else {
-        card = typedCard({ spec: spec, fr: spec.fr, who: spec.who, audio: spec.audio, wordAudio: spec.kind === 'word', extra: toggle,
-                           hints: spec, hintNote: hintNote },
-                         onAnswer, next);
-      }
-      add(holder, [card, toggle]);
+  // Rappel de mémoire : le défi (dire ou écrire) vient de la clé, on ne choisit pas.
+  function recallCard(key, onAnswer, next, hintNote) {
+    var spec = SPEC[SRS.base(key)], says = SRS.isSay(key), card;
+    if (says) {
+      var hints = hintBox(Hints.first(spec), true, hintNote);
+      card = selfCard({
+        prompt: [spec.who ? h('div', { class: 'speaker' }, spec.who) : null,
+                 h('p', { class: 'prompt' }, spec.fr),
+                 h('p', { class: 'muted' }, 'Dites-le à voix haute, puis écoutez.')],
+        revealLabel: '▶ Écouter et voir la réponse',
+        reveal: function () { return [h('div', { class: 'label' }, 'Réponse'), h('div', { class: 'answer' }, spec.audio)]; },
+        audio: spec.audio,
+        question: 'Aviez-vous dit la même chose ?',
+        hints: hints
+      }, function (ok) { onAnswer(ok, { hint: hints.used() }); }, next);
+    } else {
+      card = typedCard({ spec: spec, fr: spec.fr, who: spec.who, audio: spec.audio, wordAudio: spec.kind === 'word',
+                         hints: spec, hintNote: hintNote }, onAnswer, next);
     }
-    render();
-    return holder;
+    card.insertBefore(h('div', { class: 'mode ' + (says ? 'say' : 'write') }, says ? 'Dire' : 'Écrire'), card.firstChild);
+    return card;
   }
 
   function feedbackBox(r, spec, audio) {
@@ -541,14 +545,14 @@
     « Mes mots » : une première réponse compte pour chaque mot qu'elle contient. Phrase dite à voix haute
     et ratée : on ne sait pas quel mot manquait, donc rien n'est compté.
   */
-  function track(spec, ok, typed) {
-    var tokens;
-    if (typed) tokens = Compare.wordResults(typed.answer, typed.matched);
+  function track(spec, ok, detail) {
+    var tokens, typed = !!detail && detail.answer !== undefined, hint = !!detail && detail.hint;
+    if (typed) tokens = Compare.wordResults(detail.answer, detail.matched);
     else if (ok || spec.kind === 'word') {
       tokens = Compare.basic(spec.audio).split(' ').map(function (t) { return { k: t, ok: ok }; });
     } else return;
     var found = Words.credit(WORDS, tokens);
-    Object.keys(found).forEach(function (id) { countWord(id, found[id], !typed ? 'o' : typed.hint ? 'h' : 'e'); });
+    Object.keys(found).forEach(function (id) { countWord(id, found[id], typed ? (hint ? 'h' : 'e') : (hint ? 'i' : 'o')); });
     save();
   }
 
@@ -556,10 +560,11 @@
     if (Words.learned(WORDS.byId[id], st.lessonsDone)) st.words[id] = Words.record(st.words[id], ok, today, how);
   }
 
-  function record(id, ok, typed) {
-    if (!st.items[id]) return;
-    track(SPEC[id], ok, typed);
-    st.items[id] = SRS.review(st.items[id], ok, today, typed && typed.hint);
+  // key : « id » (écrit) ou « id:dire ». Seul le calendrier de ce défi change.
+  function record(key, ok, detail) {
+    if (!st.items[key]) return;
+    track(SPEC[SRS.base(key)], ok, detail);
+    st.items[key] = SRS.review(st.items[key], ok, today, detail && detail.hint);
     var d = st.days[today] || (st.days[today] = { tested: 0, correct: 0 });
     d.tested++;
     if (ok) d.correct++;
@@ -569,13 +574,13 @@
   function phaseTest() {
     // Un élément dont le contenu a disparu est retiré du test.
     var s = st.session.test;
-    s.queue = s.queue.filter(function (id) { return SPEC[id]; });
+    s.queue = s.queue.filter(function (key) { return SPEC[SRS.base(key)]; });
     runExercise({
       get: function () { return st.session.test; },
       set: function (n) { st.session.test = n; save(); },
-      head: function () { return [h('h1', null, 'Test à froid'), h('p', { class: 'muted small-text' }, 'De mémoire, sans aide.')]; },
+      head: function () { return [h('h1', null, 'Test à froid'), h('p', { class: 'muted small-text' }, 'De mémoire.')]; },
       item: function (id, retry, onAnswer, next) {
-        return recallCard(SPEC[id], onAnswer, next, retry ? null : 'Une réponse juste avec un indice compte, et revient demain.');
+        return recallCard(id, onAnswer, next, retry ? null : 'Une réponse juste avec un indice compte, et revient demain.');
       },
       onFirst: record,
       done: function () { setPhase('after'); },
@@ -644,8 +649,8 @@
     if (up.mode === 'finished') return setPhase('transform');
     if (!st.quiz || st.quiz.after !== up.last) st.quiz = { after: up.last, passed: false, ex: null, missed: [] };
     var q = st.quiz;
-    if (!q.ex) q.ex = Rounds.create(SRS.quizItems(lessonItems(up.last), knownItems(), q.missed, Math.random));
-    q.ex.queue = q.ex.queue.filter(function (id) { return SPEC[id]; });
+    if (!q.ex) q.ex = Rounds.create(SRS.quizItems(lessonItems(up.last), knownItems(), q.missed, Math.random, today));
+    q.ex.queue = q.ex.queue.filter(function (key) { return SPEC[SRS.base(key)]; });
     save();
 
     // Fin du premier tour à 80 % : la leçon s'ouvre tout de suite, sauf si l'on choisit de reprendre ses erreurs.
@@ -660,8 +665,8 @@
         return [h('h1', null, 'Test rapide'), h('p', { class: 'muted small-text' },
           'De mémoire : la dernière leçon et quelques éléments plus anciens. Vos révisions prévues ne changent pas.')];
       },
-      item: function (id, retry, onAnswer, next) { return recallCard(SPEC[id], onAnswer, next); },
-      onFirst: function (id, ok, typed) { track(SPEC[id], ok, typed); },
+      item: function (id, retry, onAnswer, next) { return recallCard(id, onAnswer, next); },
+      onFirst: function (id, ok, detail) { track(SPEC[SRS.base(id)], ok, detail); },
       finished: openNow,
       done: quizResult,
       stop: 'Arrêter ici et reprendre plus tard'
@@ -671,7 +676,7 @@
   // Éléments appris dont le contenu existe toujours.
   function knownItems() {
     var out = {};
-    Object.keys(st.items).forEach(function (id) { if (SPEC[id]) out[id] = st.items[id]; });
+    Object.keys(st.items).forEach(function (id) { if (SPEC[SRS.base(id)]) out[id] = st.items[id]; });
     return out;
   }
 
@@ -713,7 +718,9 @@
   }
 
   function learn(lesson, ids) {
-    ids.forEach(function (id) { if (!st.items[id]) st.items[id] = SRS.newItem(today); });
+    ids.forEach(function (id) {
+      [id, SRS.sayKey(id)].forEach(function (key) { if (!st.items[key]) st.items[key] = SRS.newItem(today); });
+    });
     st.lessonsDone[lesson.id] = today;
     st.quiz = null;   // le prochain test rapide portera sur cette leçon
     save();
@@ -1233,7 +1240,7 @@
 
   /* ---------- Mes mots ---------- */
 
-  var HOW = { e: 'par écrit', h: 'avec indice', o: 'à voix haute', c: 'carte rapide', a: 'test à froid' };
+  var HOW = { e: 'par écrit', h: 'avec indice', o: 'à voix haute', i: 'avec indice', c: 'carte rapide', a: 'test à froid' };
   var wordFilter = 'all', wordSearch = '';
 
   function wordStatus(w) { return Words.status(w, st.words[w.id], st.lessonsDone); }
@@ -1298,11 +1305,15 @@
   }
 
   function wordCard(w) {
-    var s = wordStatus(w), p = Words.percent(st.words[w.id]);
+    var s = wordStatus(w), rec = st.words[w.id];
+    function line(side, label) {
+      var half = Words.half(rec, side), p = Words.percent(half), ok = Words.sideMastered(half);
+      return h('span', { class: 'wcard-tag' + (ok ? ' ok' : '') }, label + ' ' + (p === null ? '–' : p + ' %') + (ok ? ' ✓' : ''));
+    }
     return h('a', { class: 'wcard ' + s, href: '#/mot/' + w.id },
       h('span', { class: 'gr wcard-el' }, w.el),
       h('span', { class: 'wcard-fr' }, w.fr),
-      h('span', { class: 'wcard-tag' }, s === 'mastered' ? '✓ ' + p + ' %' : p !== null ? p + ' %' : s === 'read' ? 'lu' : 'nouveau'));
+      rec ? [line('d', 'Dire'), line('e', 'Écrire')] : h('span', { class: 'wcard-tag' }, s === 'read' ? 'lu' : 'nouveau'));
   }
 
   function viewWord(id) {
@@ -1318,17 +1329,25 @@
         w.say !== w.el ? h('p', { class: 'small-text', style: 'margin-top:12px' }, 'Dans la leçon : ', h('span', { class: 'gr' }, w.say), ' ', playBtn(w.say, '▶', { mini: true })) : null,
         w.note ? md(w.note, 'p') : null,
         h('p', { class: 'small-text muted', style: 'margin:12px 0 0' }, 'Débloqué dans ', h('a', { href: '#/lecon/' + w.lesson }, shortTitle(l)), ', le ' + fmtDate(st.lessonsDone[w.lesson]))),
-      h('div', { class: 'card' },
-        rec ? [h('div', { class: 'big-number' }, Words.percent(rec) + ' %'),
-               h('p', { class: 'muted' }, 'de bonnes réponses (' + rec.k + ' sur ' + rec.n + ')'),
-               h('p', null, h('strong', null, s === 'mastered' ? 'Maîtrisé' : 'À renforcer')),
-               h('ul', { class: 'list' }, rec.h.slice(-10).reverse().map(function (x) {
-                 return h('li', null, h('span', { class: x.ok ? 'mark-ok' : 'mark-bad' }, x.ok ? '✓' : '✗'),
-                   h('span', { class: 'grow' }, x.ok ? 'juste' : 'faux'), h('span', { class: 'tag' }, HOW[x.m] + ' · ' + fmtDate(x.d)));
-               }))]
-            : h('p', null, s === 'read' ? 'Vu en lecture seulement : l’application ne vous le demande pas.' : 'Pas encore de réponse pour ce mot.'),
-        s === 'read' ? null : h('p', { class: 'muted small-text', style: 'margin-top:12px' },
-          'Maîtrisé : au moins 3 réponses, sur 2 jours différents, 80 % de justes parmi les 10 dernières, et une réussite par écrit, sans indice.')));
+      s === 'read'
+        ? h('div', { class: 'card' }, h('p', null, 'Vu en lecture seulement : l’application ne vous le demande pas.'))
+        : [h('p', { class: 'center' }, h('strong', null, s === 'mastered' ? 'Maîtrisé' : 'À renforcer')),
+           halfCard('Dire', Words.half(rec, 'd')), halfCard('Écrire', Words.half(rec, 'e')),
+           h('p', { class: 'muted small-text' },
+             'Un mot est maîtrisé quand les deux moitiés le sont. Pour chacune : 3 réponses justes de suite, sur 2 jours différents, sans indice.')]);
+  }
+
+  // Une moitié de la carte d'un mot : pourcentage, ce qui manque, dernières réponses.
+  function halfCard(title, rec) {
+    var m = Words.missing(rec);
+    return h('div', { class: 'card half' + (m.left ? '' : ' ok') },
+      h('h2', null, title, h('span', { class: 'big-number' }, rec ? Words.percent(rec) + ' %' : '–')),
+      h('p', null, !m.left ? '✓ Maîtrisé'
+        : 'Il manque ' + plural(m.left, 'réponse juste', 'réponses justes de suite') + (m.otherDay ? ', un autre jour' : '') + '.'),
+      rec ? h('ul', { class: 'list' }, rec.h.slice(-5).reverse().map(function (x) {
+        return h('li', null, h('span', { class: x.ok ? 'mark-ok' : 'mark-bad' }, x.ok ? '✓' : '✗'),
+          h('span', { class: 'grow' }, x.ok ? 'juste' : 'faux'), h('span', { class: 'tag' }, HOW[x.m] + ' · ' + fmtDate(x.d)));
+      })) : null);
   }
 
   /* ---------- Cartes rapides ---------- */
@@ -1443,18 +1462,21 @@
   /* ---------- Progrès ---------- */
 
   function viewProgress() {
-    var words = 0, lines = 0;
-    Object.keys(st.items).forEach(function (id) {
-      if (!SPEC[id] || !SRS.isProducible(st.items[id])) return;
-      if (SPEC[id].kind === 'word') words++; else lines++;
+    var count = { say: { word: 0, line: 0 }, write: { word: 0, line: 0 } };
+    Object.keys(st.items).forEach(function (key) {
+      var spec = SPEC[SRS.base(key)];
+      if (spec && SRS.isProducible(st.items[key])) count[SRS.isSay(key) ? 'say' : 'write'][spec.kind === 'word' ? 'word' : 'line']++;
     });
+    function stats(title, c) {
+      return [h('h3', null, title), h('div', { class: 'stats' },
+        h('div', null, h('div', { class: 'big-number' }, c.word), h('div', { class: 'muted' }, c.word > 1 ? 'mots' : 'mot')),
+        h('div', null, h('div', { class: 'big-number' }, c.line), h('div', { class: 'muted' }, c.line > 1 ? 'phrases' : 'phrase')))];
+    }
     mount(
       h('h1', null, 'Ce que je sais dire et écrire'),
       h('div', { class: 'card' },
         h('p', { class: 'muted small-text' }, 'Seul, de mémoire, du premier coup au dernier test à froid :'),
-        h('div', { class: 'stats' },
-          h('div', null, h('div', { class: 'big-number' }, words), h('div', { class: 'muted' }, words > 1 ? 'mots' : 'mot')),
-          h('div', null, h('div', { class: 'big-number' }, lines), h('div', { class: 'muted' }, lines > 1 ? 'phrases' : 'phrase')))),
+        stats('Dire', count.say), stats('Écrire', count.write)),
       h('h2', null, 'Je sais…'),
       h('div', { class: 'card' }, h('ul', { class: 'list' }, G.canDo.map(function (c) {
         var green, tag;
@@ -1469,7 +1491,7 @@
         return h('li', null, h('span', { class: 'dot' + (green ? ' green' : '') }),
           h('span', { class: 'grow' }, c.text), h('span', { class: 'tag' }, tag));
       }))),
-      h('p', { class: 'muted small-text' }, 'Un élément devient vert après deux réussites de mémoire à au moins 7 jours d’écart, sans raté depuis.'),
+      h('p', { class: 'muted small-text' }, 'Un élément devient vert quand vous savez le dire et l’écrire : pour chacun, deux réussites de mémoire à au moins 7 jours d’écart, sans raté depuis.'),
       h('p', { class: 'small-text' }, 'Niveau : ' + G.level + '.'));
   }
 
@@ -1498,12 +1520,6 @@
       h('p', { class: 'small-text muted' }, 'Voix : JOY (Chara Kaltsou), licence ',
         h('a', { href: 'https://creativecommons.org/licenses/by-nc/4.0/' }, 'CC BY-NC 4.0'), '. Les mêmes enregistrements sur tous vos appareils.')];
 
-    function modeRadio(value, label) {
-      var r = h('input', { type: 'radio', name: 'mode', value: value, checked: st.settings.answerMode === value });
-      r.addEventListener('change', function () { st.settings.answerMode = value; save(); });
-      return h('label', { style: 'display:block;padding:6px 0' }, r, ' ', label);
-    }
-
     var file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true });
     file.addEventListener('change', function () {
       if (!file.files[0]) return;
@@ -1518,8 +1534,6 @@
     mount(
       h('h1', null, 'Réglages'),
       h('h2', null, 'Audio'), h('div', { class: 'card' }, audioBlock),
-      h('h2', null, 'Réponses au test à froid'),
-      h('div', { class: 'card' }, modeRadio('type', 'En tapant (vérifié automatiquement)'), modeRadio('speak', 'À voix haute (je compare avec l’audio et je juge)')),
       h('h2', null, 'Clavier grec'), h('div', { class: 'card' }, keyboardHelp()),
       h('h2', null, 'Ma progression'),
       h('div', { class: 'card' },
@@ -1530,6 +1544,7 @@
         h('hr'),
         h('button', { class: 'link', onclick: function () {
           if (!confirm('Effacer toute la progression de cet appareil ? C’est définitif (sauf si vous avez un export).')) return;
+          Storage.dropBackup();
           st = Storage.defaults(); st.onboarded = true; startWords(); save(); Speech.configure(st.settings);
           msg.textContent = 'Progression effacée.';
         } }, 'Tout effacer')));

@@ -107,7 +107,7 @@ function idsOf(lid) {
   return (l.words || []).filter(function (w) { return w.keep; }).concat(l.lines || []).map(function (x) { return x.id; });
 }
 function learnt(st, lid, day) {
-  idsOf(lid).forEach(function (id) { if (!st.items[id]) st.items[id] = S.newItem(day); });
+  idsOf(lid).forEach(function (id) { [id, S.sayKey(id)].forEach(function (k) { if (!st.items[k]) st.items[k] = S.newItem(day); }); });
   st.lessonsDone[lid] = day; st.quiz = null;
 }
 function fresh() { return { items: {}, lessonsDone: {}, days: {}, quiz: null, lessonProgress: null }; }
@@ -166,12 +166,15 @@ test('révisions à 100 % sans toute la dernière leçon : test rapide', functio
 });
 test('contenu : toute la dernière leçon, puis les ratés et les moins connus, 10 au plus', function () {
   var st = fresh(); learnt(st, 'alpha-1', D1);
-  assert.deepStrictEqual(S.quizItems(idsOf('alpha-1'), st.items, [], Math.random).sort(), idsOf('alpha-1').sort());
+  assert.strictEqual(S.quizItems(idsOf('alpha-1'), st.items, [], Math.random).map(S.base).sort().join(), idsOf('alpha-1').sort().join());
   ['alpha-2', 'alpha-3', 'alpha-4'].forEach(function (l) { learnt(st, l, D1); });
-  idsOf('alpha-1').concat(idsOf('alpha-2')).forEach(function (id) { st.items[id].stage = 2; });
+  idsOf('alpha-1').concat(idsOf('alpha-2')).forEach(function (id) { st.items[id].stage = st.items[S.sayKey(id)].stage = 2; });
   st.items.atomo.history = [{ d: D1, ok: false }];
   for (var k = 0; k < 50; k++) {
-    var q = S.quizItems(idsOf('alpha-4'), st.items, ['ora'], Math.random);
+    var keys = S.quizItems(idsOf('alpha-4'), st.items, ['ora'], Math.random), q = keys.map(S.base);
+    assert.ok(keys.indexOf('ora') !== -1, 'raté à l’écrit : redemandé à l’écrit');
+    assert.strictEqual(keys.filter(S.isSay).length, 5);
+    assert.ok(keys.slice(0, 5).every(S.isSay), 'dire d’abord');
     assert.strictEqual(q.length, 10); assert.strictEqual(new Set(q).size, 10);
     idsOf('alpha-4').concat(['ora', 'atomo']).forEach(function (id) { assert.ok(q.indexOf(id) !== -1, id); });
     assert.strictEqual(q.filter(function (id) { return idsOf('alpha-3').indexOf(id) !== -1; }).length, 3);
@@ -217,8 +220,8 @@ test('jamais revu → pas acquis', function () { assert.ok(!S.isSolid(undefined)
 test('« je sais » vert seulement si tous ses éléments sont acquis', function () {
   var good = hist([['2027-01-02', true], ['2027-01-09', true]]);
   var weak = hist([['2027-01-02', true]]);
-  assert.deepStrictEqual(S.canDoStatus(['x', 'y'], { x: good, y: weak }), { solid: 1, total: 2, green: false });
-  assert.ok(S.canDoStatus(['x', 'y'], { x: good, y: good }).green);
+  assert.deepStrictEqual(S.canDoStatus(['x', 'y'], { x: good, 'x:dire': good, y: good, 'y:dire': weak }), { solid: 1, total: 2, green: false });
+  assert.ok(S.canDoStatus(['x', 'y'], { x: good, 'x:dire': good, y: good, 'y:dire': good }).green);
 });
 
 console.log('\nVérification des réponses');
@@ -674,28 +677,60 @@ test('« με λένε » passe avant « με » ; un mot présent deux fois doi
   var t = toks('ναι ναι'); t[1].ok = false;
   assert.deepStrictEqual(W.credit(WX, t), { nai: false });
 });
-test('maîtrisé : 3 réponses, 2 jours, 80 %, une réussite par écrit', function () {
+test('une moitié maîtrisée : 3 justes de suite, 2 jours, sans indice', function () {
   var a = '2027-01-01', b = '2027-01-02';
-  assert.ok(W.mastered(answers([[true, a, 'e'], [true, a, 'c'], [true, b, 'c']])));
-  assert.ok(!W.mastered(answers([[true, a, 'e'], [true, b, 'e']])), 'deux réponses');
-  assert.ok(!W.mastered(answers([[true, a, 'e'], [true, a, 'e'], [true, a, 'e']])), 'un seul jour');
-  assert.ok(!W.mastered(answers([[true, a, 'c'], [true, a, 'o'], [true, b, 'c']])), 'jamais par écrit');
-  assert.ok(!W.mastered(answers([[true, a, 'e'], [false, a, 'c'], [true, b, 'c']])), '67 %');
-  assert.ok(!W.mastered(null));
+  function e(l) { return W.sideMastered(W.half(answers(l), 'e')); }
+  assert.ok(e([[true, a, 'e'], [true, a, 'e'], [true, b, 'e']]));
+  assert.ok(e([[false, a, 'e'], [true, a, 'e'], [true, a, 'e'], [true, b, 'e']]), 'une ancienne erreur ne bloque pas');
+  assert.ok(!e([[true, a, 'e'], [true, b, 'e']]), 'deux réponses');
+  assert.ok(!e([[true, a, 'e'], [true, a, 'e'], [true, a, 'e']]), 'un seul jour');
+  assert.ok(!e([[true, a, 'e'], [true, a, 'e'], [true, b, 'e'], [false, b, 'e']]), 'raté ensuite');
+  assert.ok(!e([[true, a, 'e'], [true, b, 'e'], [true, b, 'h']]), 'avec indice');
+  assert.ok(e([[true, a, 'e'], [true, b, 'e'], [true, b, 'e'], [true, b, 'e'], [true, b, 'e']]), 'plusieurs le même jour');
 });
-test('maîtrise sur les 10 dernières réponses, pourcentage sur toutes, 20 réponses gardées', function () {
+test('un mot est maîtrisé seulement si on sait le dire et l’écrire', function () {
+  var a = '2027-01-01', b = '2027-01-02';
+  var write = [[true, a, 'e'], [true, a, 'e'], [true, b, 'e']], say = [[true, a, 'o'], [true, a, 'c'], [true, b, 'c']];
+  assert.ok(!W.mastered(answers(write)));
+  assert.ok(!W.mastered(answers(say)));
+  assert.ok(W.mastered(answers(write.concat(say))));
+  assert.ok(!W.mastered(answers(write.concat(say, [[false, b, 'o']]))));
+  assert.ok(!W.mastered(null));
+  var w = answers([[true, a, 'o'], [false, a, 'e']]);
+  assert.strictEqual(W.percent(w.d), 100);
+  assert.strictEqual(W.percent(w.e), 0);
+});
+test('ce qui manque à une moitié', function () {
+  var a = '2027-01-01', b = '2027-01-02';
+  function m(l) { var x = W.missing(l.length ? answers(l).e : null); return x.left + (x.otherDay ? ' autre jour' : ''); }
+  assert.strictEqual(m([]), '3');
+  assert.strictEqual(m([[true, a, 'e']]), '2');
+  assert.strictEqual(m([[true, a, 'e'], [true, a, 'e']]), '1 autre jour');
+  assert.strictEqual(m([[true, a, 'e'], [true, b, 'e']]), '1');
+  assert.strictEqual(m([[true, a, 'e'], [true, a, 'e'], [true, a, 'e']]), '1 autre jour');
+  assert.strictEqual(m([[true, a, 'e'], [true, a, 'e'], [true, b, 'e']]), '0');
+});
+test('pourcentage sur toutes les réponses, 20 gardées', function () {
   var l = [], i;
   for (i = 0; i < 15; i++) l.push([false, '2027-01-01', 'e']);
   for (i = 0; i < 10; i++) l.push([true, '2027-01-02', 'e']);
-  var r = answers(l);
-  assert.ok(W.mastered(r));
+  var r = answers(l).e;
   assert.strictEqual(W.percent(r), 40);
   assert.strictEqual(r.h.length, 20);
 });
+test('ancien suivi : chaque réponse va dans sa moitié, une seule fois', function () {
+  var d = '2027-01-01';
+  var old = { atomo: { n: 5, k: 4, w: true, f: d, h: [{ d: d, ok: true, m: 'a' }, { d: d, ok: true, m: 'e' }, { d: d, ok: false, m: 'o' }, { d: d, ok: true, m: 'c' }, { d: d, ok: true, m: 'h' }] } };
+  var s = W.split(old);
+  assert.strictEqual(s.atomo.e.h.map(function (x) { return x.m; }).join(''), 'aeh');
+  assert.strictEqual(s.atomo.d.h.map(function (x) { return x.m; }).join(''), 'aoc');
+  assert.strictEqual(W.percent(s.atomo.d), 67);
+  assert.deepStrictEqual(W.split(s), s);
+});
 test('cartes : 20 au plus, sans doublon, les moins maîtrisées d’abord', function () {
-  var recs = {}, good = answers([[true, '2027-01-01', 'e'], [true, '2027-01-01', 'e'], [true, '2027-01-02', 'e']]);
+  var recs = {}, good = answers([[true, '2027-01-01', 'o'], [true, '2027-01-01', 'c'], [true, '2027-01-02', 'c']]);
   WX.list.forEach(function (w) { recs[w.id] = good; });
-  recs.nero = answers([[false, '2027-01-01', 'e']]);
+  recs.nero = answers([[false, '2027-01-01', 'o']]);
   delete recs.krasi;
   var ids = W.pickCards(WX, recs, ALL, 20, Math.random);
   assert.strictEqual(new Set(ids).size, 20);
@@ -706,8 +741,8 @@ test('ancienne sauvegarde : l’historique est repris sans rien changer au reste
   var items = { atomo: { stage: 1, history: [{ d: '2027-01-02', ok: true }, { d: '2027-01-05', ok: false }] }, 'kaf-1': { stage: 0, history: [{ d: '2027-01-05', ok: true }] } };
   var before = JSON.stringify(items), w = W.fromHistory(WX, items);
   assert.deepStrictEqual(Object.keys(w), ['atomo']);
-  assert.strictEqual(W.percent(w.atomo), 50);
-  assert.strictEqual(w.atomo.w, false);
+  assert.strictEqual(W.percent(w.atomo.d), 50);
+  assert.strictEqual(W.percent(w.atomo.e), 50);
   assert.strictEqual(JSON.stringify(items), before);
   assert.strictEqual(ST.merge({ version: 1, items: items }).words, null);
 });
@@ -765,13 +800,77 @@ test('un indice ne casse pas « acquis » et ne le donne pas', function () {
   assert.ok(!S.isSolid(h(['2027-01-02', false], ['2027-01-12', true])));
   assert.ok(S.isSolid(h(['2027-01-02', false], ['2027-01-12', true], ['2027-01-13', false])));
 });
-test('un indice ne vaut pas la réussite par écrit demandée pour « maîtrisé »', function () {
-  var a = '2027-01-01', b = '2027-01-02';
-  assert.ok(!W.mastered(answers([[true, a, 'h'], [true, a, 'h'], [true, b, 'h']])));
-  assert.ok(W.mastered(answers([[true, a, 'h'], [true, a, 'h'], [true, b, 'e']])));
+test('dire : l’indice donne seulement le premier son', function () {
+  assert.strictEqual(H.first({ kind: 'word', sound: 'garSOni' })[0].text, 'Commence par [g…]');
+  assert.strictEqual(H.first({ kind: 'word', sound: 'KSÈnos' })[0].text, 'Commence par [ks…]');
+  assert.strictEqual(H.first({ kind: 'line', audio: 'Έναν καφέ' })[0].text, 'Έ…');
+  G.course.forEach(function (l) {
+    (G.lessons[l].words || []).filter(function (w) { return w.keep; }).forEach(function (w) { assert.ok(H.first({ kind: 'word', sound: w.sound || w.hint })[0].text, w.id); });
+    (G.lessons[l].lines || []).forEach(function (x) { assert.ok(H.first({ kind: 'line', audio: C.reference(x) })[0].text, x.id); });
+  });
 });
 
-console.log('\nTextes');
+console.log('\nDire et écrire');
+
+test('jamais les deux défis d’un élément le même jour : dire d’abord, écrire le lendemain', function () {
+  var it = { x: S.newItem(D1), 'x:dire': S.newItem(D1) };
+  assert.deepStrictEqual(S.dueIds(it, D2), ['x:dire']);
+  it['x:dire'] = S.review(it['x:dire'], false, D2);
+  assert.deepStrictEqual(S.dueIds(it, D2), []);
+  assert.deepStrictEqual(S.dueIds(it, '2027-01-03'), ['x'], 'le plus en retard passe');
+  it.x = S.review(it.x, true, '2027-01-03');
+  assert.deepStrictEqual(S.dueIds(it, '2027-01-03'), []);
+  assert.deepStrictEqual(S.dueIds(it, '2027-01-04'), ['x:dire']);
+});
+test('raté à l’écrit : seul « écrire » recule', function () {
+  var it = { x: { stage: 3, due: D2, learned: D1, history: [] }, 'x:dire': { stage: 3, due: '2027-01-20', learned: D1, history: [] } };
+  it.x = S.review(it.x, false, D2);
+  assert.strictEqual(it.x.due, '2027-01-03');
+  assert.strictEqual(it['x:dire'].due, '2027-01-20');
+});
+test('la séance montre d’abord ce qu’il faut dire, puis ce qu’il faut écrire', function () {
+  var it = { a: { due: D1, history: [] }, 'b:dire': { due: D2, history: [] }, 'c:dire': { due: D1, history: [] } };
+  assert.deepStrictEqual(S.dueIds(it, D2), ['c:dire', 'b:dire', 'a']);
+});
+test('120 jours simulés : jamais les deux le même jour, aucun défi oublié', function () {
+  var it = {}, seed = 7, seen = {};
+  function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+  for (var i = 0; i < 30; i++) { it['w' + i] = S.newItem(D1); it['w' + i + ':dire'] = S.newItem(D1); }
+  for (var n = 1; n <= 120; n++) {
+    var day = S.addDays(D1, n), due = S.dueIds(it, day);
+    assert.strictEqual(new Set(due.map(S.base)).size, due.length);
+    due.forEach(function (k) {
+      assert.ok(S.daysBetween(it[k].due, day) <= 1, k + ' attend plus d’un jour');
+      it[k] = S.review(it[k], rnd() < 0.7, day); seen[k] = true;
+    });
+    assert.deepStrictEqual(S.dueIds(it, day), []);
+  }
+  assert.strictEqual(Object.keys(seen).length, 60);
+});
+test('ancienne progression : deux calendriers au même niveau, séance en cours gardée', function () {
+  var st = { items: { a: { stage: 2, due: D2, learned: D1, history: [{ d: D1, ok: true }] }, b: S.newItem(D1), c: S.newItem(D1) },
+             session: { day: D2, test: { items: ['a', 'b', 'c'], round: 1, queue: ['a', 'b', 'c'], pos: 1, missed: [], first: { a: true }, paused: false } }, quiz: null };
+  var before = JSON.stringify(st.items.a);
+  assert.ok(S.split(st));
+  assert.strictEqual(JSON.stringify(st.items.a), before);
+  assert.strictEqual(JSON.stringify(st.items['a:dire']), before);
+  assert.notStrictEqual(st.items['a:dire'], st.items.a);
+  assert.deepStrictEqual(st.session.test.queue, ['a', 'b:dire', 'c:dire']);
+  var after = JSON.stringify(st);
+  assert.ok(!S.split(st));
+  assert.strictEqual(JSON.stringify(st), after);
+});
+test('test rapide : un élément déjà vu aujourd’hui garde la forme du jour', function () {
+  var st = fresh(); learnt(st, 'alpha-1', D1);
+  st.items.atomo = S.review(st.items.atomo, true, D2);
+  st.items['nota:dire'] = S.review(st.items['nota:dire'], true, D2);
+  for (var k = 0; k < 30; k++) {
+    var q = S.quizItems(idsOf('alpha-1'), st.items, [], Math.random, D2);
+    assert.ok(q.indexOf('atomo') !== -1 && q.indexOf('nota:dire') !== -1);
+  }
+});
+
+console.log('\nTextes');console.log('\nTextes');
 
 function read(t) { return W.readText(WX, t.el, G.nearForms, G.names.concat(G.textNames)); }
 test('un texte après l’alphabet 6, puis un après chaque dialogue', function () {

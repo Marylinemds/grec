@@ -2,20 +2,20 @@
 (function (root) {
   'use strict';
 
-  var KEY = 'grec-progression-v1';
+  var KEY = 'grec-progression-v1', BACKUP = KEY + '-avant-dire-ecrire';
 
   function defaults() {
     return {
       version: 1,
       onboarded: false,
-      items: {},          // id → élément de révision (voir srs.js)
+      items: {},          // id (à écrire) ou id:dire → élément de révision (voir srs.js)
       lessonsDone: {},    // id de leçon → date
       days: {},           // date → { tested, correct } du test à froid
       finalTest: { passedOn: null, attempts: [] },
       transforms: {},     // « Je transforme une phrase » : id → [{ d, ok }], premières réponses
       words: null,        // « Mes mots » : id → suivi (voir words.js) ; null tant que rien n'a été repris
       texts: {},          // textes lus : id → { d, found, of }, dernière lecture
-      settings: { voiceURI: null, rate: 0.85, answerMode: 'type' },
+      settings: { voiceURI: null, rate: 0.85 },
       quiz: null,         // test rapide après une leçon : { after, passed, ex, missed }
       session: null,        // séance du jour en cours (pour reprendre)
       lessonProgress: null  // leçon commencée et pas finie (pour reprendre)
@@ -48,6 +48,14 @@
     localStorage.setItem(KEY, JSON.stringify(state));
   }
 
+  // Copie de la progression telle qu'elle était avant de séparer dire et écrire. Écrite une seule fois.
+  function backup() {
+    var old = localStorage.getItem(KEY);
+    try { if (old && !localStorage.getItem(BACKUP)) localStorage.setItem(BACKUP, old); } catch (e) { /* place insuffisante */ }
+  }
+
+  function dropBackup() { localStorage.removeItem(BACKUP); }
+
   function exportFile(state, today) {
     var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
     var a = document.createElement('a');
@@ -68,7 +76,7 @@
     });
   }
 
-  var api = { load: load, save: save, defaults: defaults, merge: merge, exportFile: exportFile, importFile: importFile };
+  var api = { load: load, save: save, backup: backup, dropBackup: dropBackup, defaults: defaults, merge: merge, exportFile: exportFile, importFile: importFile };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Storage = api;
 })(this);

@@ -63,19 +63,25 @@ JOY is licensed CC BY-NC 4.0: keep the credit in Réglages, and don't use the au
 
 In a dialogue, `parts` holds the accepted answers: the first option of each part is the reference, the others are accepted variants. `traps` are common mistakes that get a specific explanation. `transforms` holds the sentences for « Je transforme une phrase »: a known line with one word changed, using only words and forms already learned. The comment at the top of the dialogue file explains the format.
 
+## Saying and writing
+
+Every word and line has two separate challenges, each with its own review schedule: « Dire » (key `id:dire`, judged by the learner) and « Écrire » (key `id`, checked by the app). The app decides which one comes; there is no choice. The two challenges of one item never come on the same day: the more overdue one goes first, « Dire » if tied, and the other waits one day. In a session, everything to say comes first, then everything to write. The quick test is half and half.
+
+Older saves had one schedule per item: both challenges start from that level (`SRS.split`, `Words.split`), and a copy of the old save stays on the device under `grec-progression-v1-avant-dire-ecrire`.
+
 ## « Mes mots » and the speed cards
 
 Every first answer in the cold test, the quick test and the final dictation counts for each word it contains. If one word is missing from a typed line, only that word is counted wrong. A line said aloud and missed counts for nothing, because the app cannot know which word was missing. Lesson exercises do not count.
 
-The speed cards ask only for forms seen in a lesson. They count for the words, never for the review schedule.
+The speed cards ask only for forms seen in a lesson. They count for the « Dire » half of the words, never for the review schedule.
 
-A word is mastered after at least 3 answers on 2 different days, with 80 % right among the last 10 and at least one written success.
+A word has two halves, « Dire » and « Écrire ». A half is mastered with 3 right answers in a row, on at least 2 different days, without a hint. The word is mastered when both halves are. Cold tests from before the collection show in both halves but do not count towards mastery, because the app does not know whether they were said or written.
 
 ## Hints
 
-In the cold test, the quick test and the lesson exercises, « Indice » helps in three steps. For a word: its sound (`sound`, or `hint`), its tricky letters (`tip`), then the word with gaps. For a line: first letters, first halves, then one word missing. Line hints and gaps are automatic.
+In the cold test, the quick test and the lesson exercises, « Indice » helps in three steps. For a word: its sound (`sound`, or `hint`), its tricky letters (`tip`), then the word with gaps. For a line: first letters, first halves, then one word missing. Line hints and gaps are automatic. When the item is to be said, the only hint is its first sound.
 
-A right answer with a hint counts as right for the 80 % rule. In the cold test the item comes back the next day, and a success alone then restores its interval. It never counts towards « acquis », « Ce que je sais dire et écrire » or the written success needed for a mastered word.
+A right answer with a hint counts as right for the 80 % rule. In the cold test the item comes back the next day, and a success alone then restores its interval. It never counts towards « acquis », « Ce que je sais dire et écrire » or a mastered word.
 
 ## Texts
 

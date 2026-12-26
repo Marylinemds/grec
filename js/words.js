@@ -11,7 +11,9 @@
   'use strict';
   var Compare = typeof require === 'function' ? require('./compare.js') : root.Compare;
 
-  var KEEP = 20, RECENT = 10, MIN = 3, RATE = 0.8;
+  var KEEP = 20, RECENT = 10, STREAK = 3;
+  // Façon de répondre → moitié de la carte : d (dire) ou e (écrire).
+  var SIDE = { o: 'd', i: 'd', c: 'd', e: 'e', h: 'e' };
 
   /*
     Tous les mots du cours, dans l'ordre des leçons :
@@ -85,11 +87,19 @@
     });
   }
 
-  function record(rec, ok, day, how) {
-    rec = rec || { n: 0, k: 0, w: false, f: day, h: [] };
-    return { n: rec.n + 1, k: rec.k + (ok ? 1 : 0), w: rec.w || !!(ok && how === 'e'), f: rec.f,
-             h: rec.h.concat([{ d: day, ok: !!ok, m: how }]).slice(-KEEP) };
+  function add(rec, ok, day, how) {
+    rec = rec || { n: 0, k: 0, h: [] };
+    return { n: rec.n + 1, k: rec.k + (ok ? 1 : 0), h: rec.h.concat([{ d: day, ok: !!ok, m: how }]).slice(-KEEP) };
   }
+
+  // Suivi d'un mot : { d: dire, e: écrire }. Une réponse ne compte que pour sa moitié.
+  function record(word, ok, day, how) {
+    var out = { d: (word && word.d) || null, e: (word && word.e) || null };
+    out[SIDE[how]] = add(out[SIDE[how]], ok, day, how);
+    return out;
+  }
+
+  function half(word, side) { return (word && word[side]) || null; }
 
   function recentRate(rec) {
     var h = rec.h.slice(-RECENT);
@@ -97,14 +107,20 @@
   }
 
   /*
-    Maîtrisé : au moins 3 réponses, sur 2 jours différents, 80 % de justes sur les 10 dernières,
-    et au moins une réussite par écrit.
+    Une moitié est maîtrisée quand les 3 dernières réponses sont justes, sans indice, sur 2 jours différents au moins.
+    Plus précisément : la série de réponses justes en cours. Les anciens tests à froid (« a ») ne comptent pas :
+    on ne sait pas s'ils étaient dits ou écrits.
+    left : réponses justes qui manquent ; otherDay : il en faut une un autre jour.
   */
-  function mastered(rec) {
-    if (!rec || rec.n < MIN || !rec.w) return false;
-    var last = rec.h[rec.h.length - 1].d;
-    return last !== rec.f && recentRate(rec) >= RATE;
+  function missing(rec) {
+    var h = rec ? rec.h : [], n = 0, days = {};
+    for (var i = h.length - 1; i >= 0 && h[i].ok && 'hia'.indexOf(h[i].m) === -1; i--) { n++; days[h[i].d] = true; }
+    var otherDay = Object.keys(days).length < 2 && n >= STREAK - 1;
+    return { left: Math.max(STREAK - n, otherDay ? 1 : 0), otherDay: otherDay };
   }
+
+  function sideMastered(rec) { return missing(rec).left === 0; }
+  function mastered(word) { return sideMastered(half(word, 'd')) && sideMastered(half(word, 'e')); }
 
   function percent(rec) { return rec && rec.n ? Math.round(100 * rec.k / rec.n) : null; }
 
@@ -118,11 +134,11 @@
     return learned(w, lessonsDone) ? 'learning' : 'read';
   }
 
-  // Cartes rapides : seulement des mots appris, les moins maîtrisés d'abord, dans le désordre.
+  // Cartes rapides (à dire) : seulement des mots appris, les moins maîtrisés d'abord, dans le désordre.
   function pickCards(index, recs, lessonsDone, max, random) {
     function weight(w) {
-      var r = recs[w.id];
-      return !r ? 0 : (mastered(r) ? 10 : 0) + recentRate(r);
+      var r = half(recs[w.id], 'd');
+      return !r ? 0 : (sideMastered(r) ? 10 : 0) + recentRate(r);
     }
     function shuffled(l) {
       return l.map(function (x) { return { x: x, r: random() }; })
@@ -138,12 +154,32 @@
     var out = {};
     Object.keys(items).forEach(function (id) {
       if (!index.byId[id]) return;
-      items[id].history.forEach(function (x) { out[id] = record(out[id], x.ok, x.d, 'a'); });
+      items[id].history.forEach(function (x) {
+        out[id] = out[id] || { d: null, e: null };
+        ['d', 'e'].forEach(function (s) { out[id][s] = add(out[id][s], x.ok, x.d, 'a'); });
+      });
     });
     return out;
   }
 
-  var api = { build: build, spot: spot, credit: credit, readText: readText, record: record, mastered: mastered, percent: percent,
+  /*
+    Ancien suivi (un seul par mot) : chaque réponse va dans sa moitié. Les anciens tests à froid, dits ou écrits,
+    vont dans les deux. Ce qui est déjà séparé ne change pas.
+  */
+  function split(recs) {
+    var out = {};
+    Object.keys(recs).forEach(function (id) {
+      var r = recs[id];
+      if (!Array.isArray(r.h)) { out[id] = r; return; }
+      out[id] = { d: null, e: null };
+      r.h.forEach(function (x) {
+        (SIDE[x.m] ? [SIDE[x.m]] : ['d', 'e']).forEach(function (s) { out[id][s] = add(out[id][s], x.ok, x.d, x.m); });
+      });
+    });
+    return out;
+  }
+
+  var api = { build: build, spot: spot, credit: credit, readText: readText, record: record, half: half, missing: missing, sideMastered: sideMastered, split: split, mastered: mastered, percent: percent,
               unlocked: unlocked, learned: learned, status: status, pickCards: pickCards, fromHistory: fromHistory };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Words = api;

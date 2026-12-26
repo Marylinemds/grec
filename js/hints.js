@@ -8,7 +8,7 @@
 (function (root) {
   'use strict';
 
-  var PAIR = /μπ|ντ|γκ|ο[υύ]|α[ιί]|ε[ιί]|ο[ιί]|ε[υύ]|α[υύ]|\p{L}/gu;
+  var PAIR = /μπ|ντ|γκ|ο[υύ]|α[ιί]|ε[ιί]|ο[ιί]|ε[υύ]|α[υύ]|\p{L}/giu;
 
   // γκαρσόνι → γκ _ ρ _ ό _ ι : une lettre (ou un groupe qui fait un seul son) sur deux ; un trait par lettre cachée.
   function gaps(word) {
@@ -49,7 +49,15 @@
     return [firstLetters, halves, oneMissing].map(function (f) { return { kind: 'greek', text: f(spec.audio) }; });
   }
 
-  var api = { gaps: gaps, firstLetters: firstLetters, halves: halves, oneMissing: oneMissing, list: list };
+  // Défi « dire » : seulement le premier son. Mot : en lettres françaises ; phrase : la première lettre grecque.
+  function first(spec) {
+    if (spec.kind === 'word') {
+      return [{ kind: 'sound', text: 'Commence par [' + /^(?:ks|ps|th|gh|kh|dh|ch|ou|.)/i.exec(spec.sound)[0].toLowerCase() + '…]' }];
+    }
+    return [{ kind: 'greek', text: spec.audio.match(PAIR)[0] + '…' }];
+  }
+
+  var api = { gaps: gaps, firstLetters: firstLetters, halves: halves, oneMissing: oneMissing, list: list, first: first };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Hints = api;
 })(this);

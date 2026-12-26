@@ -37,6 +37,7 @@ Nothing is coded yet. This document has three parts: **1. Plan**, **2. Screens**
 
 ### Review schedule
 - Intervals: **1, 3, 7, 21, 60 days**, then every 60 days.
+- Saying and writing are two separate challenges, each with its own schedule, never both on the same day for one item.
 - New item learned today → due tomorrow (this is the Assimil "translate back the next day").
 - Correct in the cold test → next interval.
 - Missed → back to the start: due **tomorrow**, then 3, 7… again.
