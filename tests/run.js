@@ -660,6 +660,15 @@ test('phrase ratée : seul le mot manquant est compté faux', function () {
   assert.strictEqual(c.megalos, true);   // accent oublié : toléré, comme partout
   assert.strictEqual(c.aresei, false);
 });
+test('une orthographe acceptée compte pour son mot (μπίρα → μπύρα)', function () {
+  G.course.forEach(function (l) {
+    (G.lessons[l].words || []).forEach(function (w) {
+      (w.alts || []).forEach(function (a) {
+        assert.strictEqual(W.credit(WX, C.wordResults(a, C.check(a, w).matched))[w.id], true, a);
+      });
+    });
+  });
+});
 test('« με λένε » passe avant « με » ; un mot présent deux fois doit être juste deux fois', function () {
   assert.deepStrictEqual(W.credit(WX, toks('Με λένε Κλερ')), { 'me-lene': true });
   var t = toks('ναι ναι'); t[1].ok = false;

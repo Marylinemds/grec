@@ -31,6 +31,7 @@
         var w = { id: x.id, el: x.el, article: x.article, fr: x.fr, ask: x.prompt || x.fr, say: x.el, note: x.note || null,
                   base: false, quick: true, lesson: lid, learn: x.keep ? lid : null, forms: [] };
         put(w); form(w, x.el);
+        (x.alts || []).forEach(function (a) { form(w, a); });   // μπίρα compte pour μπύρα
       });
       ((G.words || {})[lid] || []).forEach(function (x) {
         var w = byId[x.id];
