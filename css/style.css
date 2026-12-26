@@ -197,6 +197,12 @@ input:focus, textarea:focus { outline: none; border-color: var(--sea); }
 .audio > .play:first-child { flex: 1 1 auto; }
 .play.slow { flex: none; font-size: 0.85rem; padding-left: 10px; padding-right: 10px; }
 
+/* Indices */
+.hints { margin-top: 10px; }
+.hints p { margin: 0 0 8px; }
+.hint-sound { font-size: 1.15rem; font-weight: 600; }
+.hint-greek { font-size: 1.3rem; line-height: 1.5; }
+
 /* Reprise des erreurs */
 .retry-line { color: var(--small); font-weight: 600; }
 

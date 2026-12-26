@@ -12,6 +12,7 @@ js/srs.js             review schedule, 80 % rule, "acquis" rule (pure functions)
 js/compare.js         answer checking: accents, final sigma, variants, common mistakes
 js/rounds.js          correction rounds: mistakes come back hidden until all correct; only the first try counts
 js/words.js           « Mes mots »: unlocked words, accuracy, mastery, choice of speed cards (pure functions)
+js/hints.js           hints for typed answers (pure functions)
 js/keyboard.js        on-screen Greek keyboard
 js/storage.js         saving on the device, export / import
 js/speech.js          plays the saved audio files
@@ -69,6 +70,12 @@ Every first answer in the cold test, the quick test and the final dictation coun
 The speed cards ask only for forms seen in a lesson. They count for the words, never for the review schedule.
 
 A word is mastered after at least 3 answers on 2 different days, with 80 % right among the last 10 and at least one written success.
+
+## Hints
+
+In the cold test, the quick test and the lesson exercises, « Indice » helps in three steps. For a word: its sound (`sound`, or `hint`), its tricky letters (`tip`), then the word with gaps. For a line: first letters, first halves, then one word missing. Line hints and gaps are automatic.
+
+A right answer with a hint counts as right for the 80 % rule. In the cold test the item comes back the next day, and a success alone then restores its interval. It never counts towards « acquis », « Ce que je sais dire et écrire » or the written success needed for a mastered word.
 
 ## Texts
 

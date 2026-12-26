@@ -4,7 +4,7 @@
 
   Suivi d'un mot : { n, k, w, f, h: [{ d, ok, m }] }
     n : réponses ; k : justes ; w : déjà réussi par écrit ; f : jour de la première réponse ;
-    h : les dernières réponses. m : 'e' écrit, 'o' à voix haute, 'c' carte rapide,
+    h : les dernières réponses. m : 'e' écrit, 'h' écrit avec un indice, 'o' à voix haute, 'c' carte rapide,
         'a' test à froid d'avant la collection (écrit ou à voix haute : on ne le sait pas).
 */
 (function (root) {

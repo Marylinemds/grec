@@ -3,7 +3,7 @@
   utilisées par l'application et par les tests (tests/run.js).
 
   Dates : chaînes « AAAA-MM-JJ » (jour local).
-  Élément : { stage, due, learned, history: [{ d, ok }] }
+  Élément : { stage, due, learned, history: [{ d, ok, h }] }   (h : juste avec un indice)
 */
 (function (root) {
   'use strict';
@@ -42,14 +42,20 @@
     return item.history.length ? item.history[item.history.length - 1] : null;
   }
 
-  // Résultat d'un test à froid. Réussi : intervalle suivant. Raté : retour à demain.
-  function review(item, ok, today) {
-    var stage = ok ? Math.min(item.stage + 1, INTERVALS.length - 1) : 0;
+  /*
+    Résultat d'un test à froid. Réussi : intervalle suivant. Raté : retour à demain, au premier intervalle.
+    Réussi avec un indice : retour à demain, un cran plus bas ; réussi seul ensuite, l'élément retrouve son intervalle.
+  */
+  function review(item, ok, today, hint) {
+    var helped = !!(ok && hint);
+    var stage = !ok ? 0 : helped ? Math.max(item.stage - 1, 0) : Math.min(item.stage + 1, INTERVALS.length - 1);
+    var entry = { d: today, ok: !!ok };
+    if (helped) entry.h = true;
     return {
       stage: stage,
-      due: addDays(today, INTERVALS[stage]),
+      due: addDays(today, helped ? 1 : INTERVALS[stage]),
       learned: item.learned,
-      history: item.history.concat([{ d: today, ok: !!ok }])
+      history: item.history.concat([entry])
     };
   }
 
@@ -78,20 +84,20 @@
     };
   }
 
-  // Acquis : deux réussites à au moins 7 jours d'écart, sans raté après elles.
+  // Acquis : deux réussites à au moins 7 jours d'écart, sans raté après elles. Une réussite avec indice ne compte pas.
   function isSolid(item) {
     if (!item) return false;
     var h = item.history, start = 0;
     for (var i = 0; i < h.length; i++) if (!h[i].ok) start = i + 1;
-    var wins = h.slice(start);
+    var wins = h.slice(start).filter(function (x) { return !x.h; });
     if (wins.length < 2) return false;
     return daysBetween(wins[0].d, wins[wins.length - 1].d) >= SOLID_GAP;
   }
 
-  // Su seul : le dernier rappel à froid était juste.
+  // Su seul : le dernier rappel à froid était juste, sans indice.
   function isProducible(item) {
     var last = item && lastReview(item);
-    return !!(last && last.ok);
+    return !!(last && last.ok && !last.h);
   }
 
   function canDoStatus(ids, items) {
@@ -153,7 +159,7 @@
   function quizItems(ids, items, missed, random) {
     function weight(id) {
       var last = lastReview(items[id]);
-      return missed.indexOf(id) !== -1 || (last && !last.ok) ? -1 : items[id].stage;
+      return missed.indexOf(id) !== -1 || (last && (!last.ok || last.h)) ? -1 : items[id].stage;
     }
     function shuffled(list) {
       return list.map(function (id) { return { id: id, r: random() }; })

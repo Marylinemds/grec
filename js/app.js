@@ -1,7 +1,7 @@
 /*
   Interface de l'application.
   Logique : srs.js (calendrier, 80 %), compare.js (vérification), rounds.js (tours de correction),
-  words.js (collection de mots), keyboard.js (clavier grec), storage.js (sauvegarde).
+  words.js (collection de mots), hints.js (indices), keyboard.js (clavier grec), storage.js (sauvegarde).
 */
 (function () {
   'use strict';
@@ -50,7 +50,7 @@
         VIEW[w.id] = { el: w.el, fr: w.fr, hint: w.hint, note: w.note, article: w.article };
         if (!w.keep) return;
         SPEC[w.id] = { id: w.id, kind: 'word', lesson: lid, el: w.el, article: w.article, alts: w.alts,
-                       fr: w.prompt || w.fr, audio: w.el };
+                       fr: w.prompt || w.fr, audio: w.el, sound: w.sound || w.hint, tip: w.tip };
       });
       (l.lines || []).forEach(function (x) {
         var c = l.characters[x.speaker];
@@ -298,7 +298,7 @@
       get(), set(state)            état des tours (sauvegardé par set)
       head()                       en-tête de l'écran
       item(id, retry, onAnswer, next)  carte d'exercice ; onAnswer(ok, typed) dès la réponse, next() pour avancer
-                                       typed : { answer, matched } si la réponse est tapée
+                                       typed : { answer, matched, hint } si la réponse est tapée
       onFirst(id, ok, typed)       facultatif : réponse du premier tour (la seule qui compte)
       done()                       exercice terminé (tout est juste)
       finished(state)              facultatif : vrai pour terminer avant que tout soit juste
@@ -363,7 +363,8 @@
 
   /*
     Réponse tapée, vérifiée automatiquement.
-    o : { spec, fr, who, audio, wordAudio (écouter le mot avant de répondre), dictation }
+    o : { spec, fr, who, audio, wordAudio (écouter le mot avant de répondre), dictation,
+          hints (élément dont on peut demander les indices), hintNote }
   */
   function typedCard(o, onAnswer, next) {
     var card = h('div', { class: 'card' });
@@ -378,7 +379,8 @@
       var r = Compare.check(input.value, o.spec);
       field.disable(); check.remove();
       if (o.extra) o.extra.remove();
-      onAnswer(r.ok, { answer: input.value, matched: r.matched });
+      if (hints) hints.close();
+      onAnswer(r.ok, { answer: input.value, matched: r.matched, hint: !!(hints && hints.used()) });
       if (!r.ok) say(o.audio);
       var nextBtn = h('button', { class: 'primary block', type: 'button', onclick: next }, 'Suivant');
       add(out, [feedbackBox(r, o.spec.kind ? o.spec : null, o.audio), r.ok ? null : h('p', { class: 'muted small-text' }, 'Ce point reviendra, réponse cachée.'), nextBtn]);
@@ -394,9 +396,29 @@
       o.dictation ? playBtn(o.audio, '▶ Écouter') : null,
       o.wordAudio ? playBtn(o.audio, '▶ Écouter le mot', { mini: true }) : null,
       field.wrap, check, out]);
+    var hints = o.hints ? hintBox(o.hints, o.hintNote, input) : null;
+    if (hints) input.after(hints.box);
     if (o.dictation) say(o.audio);
     focusSoon(input);
     return card;
+  }
+
+  // Bouton « Indice », entre le champ et le clavier : chaque toucher aide un peu plus.
+  function hintBox(spec, note, input) {
+    var list = Hints.list(spec), n = 0;
+    var zone = h('div', { 'aria-live': 'polite' });
+    var btn = h('button', { class: 'play mini', type: 'button', onclick: more }, 'Indice');
+    function more() {
+      var x = list[n++];
+      if (spec.kind === 'line') zone.innerHTML = '';   // chaque indice contient le précédent
+      add(zone, x.kind === 'tip' ? md(x.text, 'p') : h('p', { class: x.kind === 'greek' ? 'gr hint-greek' : 'hint-sound' }, x.text));
+      if (n === 1 && note) box.appendChild(h('p', { class: 'muted small-text' }, note));
+      if (n < list.length) btn.textContent = 'Autre indice (' + (list.length - n) + ')';
+      else btn.remove();
+      input.focus({ preventScroll: true });
+    }
+    var box = h('div', { class: 'hints' }, zone, btn);
+    return { box: box, used: function () { return n > 0; }, close: function () { if (n) btn.remove(); else box.remove(); } };
   }
 
   /*
@@ -435,7 +457,7 @@
   }
 
   // Rappel à froid : tapé ou à voix haute (bascule possible avant de répondre).
-  function recallCard(spec, onAnswer, next) {
+  function recallCard(spec, onAnswer, next, hintNote) {
     var holder = h('div');
     function render() {
       holder.innerHTML = '';
@@ -455,7 +477,8 @@
           question: 'Aviez-vous dit la même chose ?'
         }, function (ok) { toggle.remove(); onAnswer(ok); }, next);
       } else {
-        card = typedCard({ spec: spec, fr: spec.fr, who: spec.who, audio: spec.audio, wordAudio: spec.kind === 'word', extra: toggle },
+        card = typedCard({ spec: spec, fr: spec.fr, who: spec.who, audio: spec.audio, wordAudio: spec.kind === 'word', extra: toggle,
+                           hints: spec, hintNote: hintNote },
                          onAnswer, next);
       }
       add(holder, [card, toggle]);
@@ -525,7 +548,7 @@
       tokens = Compare.basic(spec.audio).split(' ').map(function (t) { return { k: t, ok: ok }; });
     } else return;
     var found = Words.credit(WORDS, tokens);
-    Object.keys(found).forEach(function (id) { countWord(id, found[id], typed ? 'e' : 'o'); });
+    Object.keys(found).forEach(function (id) { countWord(id, found[id], !typed ? 'o' : typed.hint ? 'h' : 'e'); });
     save();
   }
 
@@ -536,7 +559,7 @@
   function record(id, ok, typed) {
     if (!st.items[id]) return;
     track(SPEC[id], ok, typed);
-    st.items[id] = SRS.review(st.items[id], ok, today);
+    st.items[id] = SRS.review(st.items[id], ok, today, typed && typed.hint);
     var d = st.days[today] || (st.days[today] = { tested: 0, correct: 0 });
     d.tested++;
     if (ok) d.correct++;
@@ -551,7 +574,9 @@
       get: function () { return st.session.test; },
       set: function (n) { st.session.test = n; save(); },
       head: function () { return [h('h1', null, 'Test à froid'), h('p', { class: 'muted small-text' }, 'De mémoire, sans aide.')]; },
-      item: function (id, retry, onAnswer, next) { return recallCard(SPEC[id], onAnswer, next); },
+      item: function (id, retry, onAnswer, next) {
+        return recallCard(SPEC[id], onAnswer, next, retry ? null : 'Une réponse juste avec un indice compte, et revient demain.');
+      },
       onFirst: record,
       done: function () { setPhase('after'); },
       stop: 'Arrêter ici et reprendre plus tard'
@@ -823,7 +848,7 @@
         head: function () { return head().concat([h('p', { class: 'muted small-text' }, 'Écrivez chaque mot de mémoire.')]); },
         item: function (id, retry, onAnswer, next) {
           var spec = SPEC[id];
-          return typedCard({ spec: spec, fr: spec.fr, audio: spec.audio, wordAudio: true }, onAnswer, next);
+          return typedCard({ spec: spec, fr: spec.fr, audio: spec.audio, wordAudio: true, hints: spec }, onAnswer, next);
         },
         done: function () { nextStep(render); },
         stop: 'Arrêter ici et reprendre plus tard'
@@ -944,7 +969,7 @@
         head: function () { return head().concat([h('p', { class: 'muted small-text' }, 'Écrivez chaque réplique en grec, de mémoire.')]); },
         item: function (id, retry, onAnswer, next) {
           var spec = SPEC[id];
-          return typedCard({ spec: spec, fr: spec.fr, who: spec.who, audio: spec.audio }, onAnswer, next);
+          return typedCard({ spec: spec, fr: spec.fr, who: spec.who, audio: spec.audio, hints: spec }, onAnswer, next);
         },
         done: function () { nextStep(render); },
         stop: 'Arrêter ici et reprendre plus tard'
@@ -1208,7 +1233,7 @@
 
   /* ---------- Mes mots ---------- */
 
-  var HOW = { e: 'par écrit', o: 'à voix haute', c: 'carte rapide', a: 'test à froid' };
+  var HOW = { e: 'par écrit', h: 'avec indice', o: 'à voix haute', c: 'carte rapide', a: 'test à froid' };
   var wordFilter = 'all', wordSearch = '';
 
   function wordStatus(w) { return Words.status(w, st.words[w.id], st.lessonsDone); }
@@ -1303,7 +1328,7 @@
                }))]
             : h('p', null, s === 'read' ? 'Vu en lecture seulement : l’application ne vous le demande pas.' : 'Pas encore de réponse pour ce mot.'),
         s === 'read' ? null : h('p', { class: 'muted small-text', style: 'margin-top:12px' },
-          'Maîtrisé : au moins 3 réponses, sur 2 jours différents, 80 % de justes parmi les 10 dernières, et une réussite par écrit.')));
+          'Maîtrisé : au moins 3 réponses, sur 2 jours différents, 80 % de justes parmi les 10 dernières, et une réussite par écrit, sans indice.')));
   }
 
   /* ---------- Cartes rapides ---------- */

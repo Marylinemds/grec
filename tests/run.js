@@ -712,6 +712,65 @@ test('ancienne sauvegarde : l’historique est repris sans rien changer au reste
   assert.strictEqual(ST.merge({ version: 1, items: items }).words, null);
 });
 
+console.log('\nIndices');
+
+var H = require('../js/hints.js');
+test('mot à trous : une lettre ou un son sur deux, un trait par lettre cachée', function () {
+  assert.strictEqual(H.gaps('γκαρσόνι'), 'γκ _ ρ _ ό _ ι');
+  assert.strictEqual(H.gaps('και'), 'κ _ _');
+  assert.strictEqual(H.gaps('μπουζούκι'), 'μπ _ _ ζ _ _ κ _');
+});
+test('phrase : premières lettres, moitiés, puis un mot manquant', function () {
+  assert.strictEqual(H.firstLetters('Καλημέρα! Τι θα πάρετε;'), 'Κ…! Τ… θ… π…;');
+  assert.strictEqual(H.firstLetters('Τότε… μόνο νερό. Ναι.'), 'Τ… μ… ν… Ν…');
+  assert.strictEqual(H.halves('Καλημέρα! Τι θα πάρετε;'), 'Καλη…! Τι θα πάρ…;');
+  assert.strictEqual(H.oneMissing('Καλημέρα! Τι θα πάρετε;'), '____! Τι θα πάρετε;');
+});
+test('les 30 mots gardés ont un son et un conseil, dont chaque lettre citée est dans le mot', function () {
+  var n = 0;
+  G.course.forEach(function (l) { (G.lessons[l].words || []).filter(function (w) { return w.keep; }).forEach(function (w) {
+    n++;
+    assert.ok((w.sound || w.hint) && w.tip, w.id);
+    (w.tip.match(/[α-ω]+/g) || []).forEach(function (x) {
+      assert.ok(C.stripAccents(w.el).indexOf(x) !== -1, w.id + ' : ' + x);
+    });
+  }); });
+  assert.strictEqual(n, 30);
+});
+test('aucun indice ne donne la réponse complète', function () {
+  G.course.forEach(function (l) {
+    (G.lessons[l].words || []).filter(function (w) { return w.keep; }).forEach(function (w) {
+      H.list({ kind: 'word', el: w.el, sound: w.sound || w.hint, tip: w.tip }).forEach(function (x) { assert.ok(!C.check(x.text, w).ok, w.id); });
+    });
+    (G.lessons[l].lines || []).forEach(function (x) {
+      var hs = H.list({ kind: 'line', audio: C.reference(x) });
+      assert.strictEqual(hs.length, 3);
+      hs.forEach(function (y) { assert.ok(!C.check(y.text, x).ok, x.id + ' : ' + y.text); });
+    });
+  });
+});
+test('juste avec un indice : revient demain, puis retrouve son intervalle', function () {
+  var it = { stage: 2, due: '2027-01-10', learned: '2027-01-01', history: [{ d: '2027-01-03', ok: true }] };
+  var a = S.review(it, true, '2027-01-10', true);
+  assert.strictEqual(a.due, '2027-01-11');
+  assert.ok(!S.isProducible(a));
+  var b = S.review(a, true, '2027-01-11');
+  assert.strictEqual(b.due, '2027-01-18');
+  assert.ok(S.isProducible(b));
+  assert.strictEqual(S.review(S.newItem('2027-01-01'), true, '2027-01-02', true).due, '2027-01-03');
+  assert.strictEqual(S.review(it, false, '2027-01-10', true).stage, 0);
+});
+test('un indice ne casse pas « acquis » et ne le donne pas', function () {
+  function h() { return { history: Array.prototype.slice.call(arguments).map(function (x) { return { d: x[0], ok: true, h: x[1] }; }) }; }
+  assert.ok(!S.isSolid(h(['2027-01-02', false], ['2027-01-12', true])));
+  assert.ok(S.isSolid(h(['2027-01-02', false], ['2027-01-12', true], ['2027-01-13', false])));
+});
+test('un indice ne vaut pas la réussite par écrit demandée pour « maîtrisé »', function () {
+  var a = '2027-01-01', b = '2027-01-02';
+  assert.ok(!W.mastered(answers([[true, a, 'h'], [true, a, 'h'], [true, b, 'h']])));
+  assert.ok(W.mastered(answers([[true, a, 'h'], [true, a, 'h'], [true, b, 'e']])));
+});
+
 console.log('\nTextes');
 
 function read(t) { return W.readText(WX, t.el, G.nearForms, G.names.concat(G.textNames)); }
