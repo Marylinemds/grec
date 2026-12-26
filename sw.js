@@ -20,13 +20,24 @@ Object.keys(GREC.audio).forEach(function (t) {
 
 function abs(u) { return new URL(u, self.registration.scope).href; }
 
+// L'audio par paquets : si le réseau coupe, ce qui est déjà gardé reste, et la visite suivante reprend à la suite.
+// Un paquet raté est redemandé trois fois, après 2, 4 puis 6 secondes.
+function inBatches(c, urls, tries) {
+  if (!urls.length) return Promise.resolve();
+  tries = tries || 0;
+  return c.addAll(urls.slice(0, 40)).then(function () { return inBatches(c, urls.slice(40)); }, function (e) {
+    if (tries === 3) throw e;
+    return new Promise(function (ok) { setTimeout(ok, 2000 * (tries + 1)); }).then(function () { return inBatches(c, urls, tries + 1); });
+  });
+}
+
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
     return c.addAll(CORE.map(function (u) { return new Request(abs(u), { cache: 'reload' }); }))
       .then(function () { return c.keys(); })
       .then(function (have) {
         var urls = have.map(function (r) { return r.url; });
-        return c.addAll(AUDIO.map(abs).filter(function (u) { return urls.indexOf(u) === -1; }));
+        return inBatches(c, AUDIO.map(abs).filter(function (u) { return urls.indexOf(u) === -1; }));
       });
   }).then(function () { return self.skipWaiting(); }));
 });
