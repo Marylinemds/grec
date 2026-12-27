@@ -75,13 +75,21 @@ There is no tab bar. The home page shows the mastered words, the next step (`upc
 
 ## « Mes mots » and the training
 
-Every first answer in the cold test, the quick test and the final dictation counts for each word it contains. If one word is missing from a typed line, only that word is counted wrong. A line said aloud and missed counts for nothing, because the app cannot know which word was missing. Lesson exercises do not count.
+Every first answer in the cold test, the quick test and the final dictation counts for each word it contains. If one word is missing from a typed line, only that word is counted wrong. A line said aloud and missed counts only for the words the learner tapped, because the app cannot know which other words were missing. Lesson exercises do not count.
 
 « Dire » and « Écrire » on the home page train the words of the collection, independently of the lessons, in series of 10, least mastered first (`Words.pickSeries`). « Dire » uses flip cards, « Écrire » typed answers with hints. They ask only for forms seen in a lesson, and count for the words, never for the review schedule.
 
 A word that was only read in a lesson is shown first (« Découvrir »: meaning, sound, audio), 3 at most per series, and asked at the end of that series (`found` in the save). θα, σε and the articles cannot be guessed alone: they only count inside sentences.
 
 A word has two halves, « Dire » and « Écrire ». A half is mastered with 3 right answers in a row, on at least 2 different days, without a hint. The word is mastered when both halves are. Cold tests from before the collection show in both halves but do not count towards mastery, because the app does not know whether they were said or written.
+
+## Mispronounced words
+
+When a line is said aloud (« Répéter », and « Dire » lines once the answer is shown), the learner taps the words they mispronounced (`sayLine` in `js/app.js`). They are saved in `hard`, stay underlined in every line, and are practised in « Prononcer » on the home page: the word, then its line. A word leaves the list after two different days judged « Ça va » (`Words.said`); « Pas encore » starts again. In the cold and quick tests, a tapped word counts wrong in « Dire », and a missed line counts only its tapped words. « Prononcer » itself changes neither the reviews nor the mastery.
+
+## Looking back
+
+Every answer of an exercise is kept in its state (`log` in `js/rounds.js`). « ‹ Réponse précédente », the steps listed at the top of a lesson and « Revoir mes réponses » show them read-only (`lookBack`): the current screen is set aside as it is and put back unchanged. Answers of finished steps stay until the lesson is finished (`lessonProgress.past`).
 
 ## Hints
 

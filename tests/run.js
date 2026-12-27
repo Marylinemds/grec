@@ -1009,5 +1009,65 @@ test('tous les fichiers de l’application sont gardés pour le mode hors ligne'
   (sw.match(/'(?:js|css|fonts|content)\/[^']+'/g) || []).forEach(function (f) { assert.ok(fs.existsSync(path.join(root, f.slice(1, -1))), f); });
 });
 
+console.log('\nMots mal prononcés');
+
+test('un mot touché sort de la liste après deux jours réussis de suite', function () {
+  var m = W.mark('water', 'water', 'l1', '2027-01-01');
+  m = W.said(m, true, '2027-01-01');
+  assert.deepStrictEqual(m.ok, ['2027-01-01']);
+  assert.deepStrictEqual(W.said(m, true, '2027-01-01').ok, ['2027-01-01'], 'deux fois le même jour ne suffit pas');
+  assert.strictEqual(W.said(m, true, '2027-01-02'), null);
+  assert.deepStrictEqual(W.said(m, false, '2027-01-02').ok, [], 'raté : on recommence');
+});
+test('liste du jour : les plus anciens d’abord, puis ceux déjà réussis seulement s’il ne reste qu’eux', function () {
+  var marks = { a: W.mark('a', 'a', 'l', '2027-01-03'), b: W.mark('b', 'b', 'l', '2027-01-01'), c: W.said(W.mark('c', 'c', 'l', '2027-01-01'), true, '2027-01-04') };
+  assert.deepStrictEqual(W.toSay(marks, '2027-01-04', 10), { left: 2, keys: ['b', 'a'] });
+  assert.deepStrictEqual(W.toSay(marks, '2027-01-04', 1), { left: 2, keys: ['b'] });
+  assert.deepStrictEqual(W.toSay({ c: marks.c }, '2027-01-04', 10), { left: 0, keys: ['c'] });
+  assert.deepStrictEqual(W.toSay({ c: marks.c }, '2027-01-05', 10), { left: 1, keys: ['c'] });
+  assert.deepStrictEqual(W.toSay({}, '2027-01-05', 10), { left: 0, keys: [] });
+});
+test('chaque réplique se découpe en mots à toucher, qui redonnent exactement la phrase', function () {
+  Object.keys(G.lessons).forEach(function (k) {
+    (G.lessons[k].lines || []).forEach(function (x) {
+      var t = C.reference(x), u = W.readText(WX, t, {}, Array.from(G.names));
+      assert.strictEqual(u.map(function (y) { return y.before + y.word + y.after; }).join(' '), t, x.id);
+      u.forEach(function (y) { assert.ok(y.word && (y.id || y.name), x.id + ' : ' + y.word); });
+    });
+  });
+});
+test('chaque mot qu’on peut toucher a son propre enregistrement', function () {
+  Object.keys(G.lessons).forEach(function (k) {
+    (G.lessons[k].lines || []).forEach(function (x) {
+      W.readText(WX, C.reference(x), {}, G.names).forEach(function (u) {
+        var w = u.id && WX.byId[u.id];
+        var t = [u.word, W.sayForm(u.word, u.name)].concat(w ? [w.say, w.el] : []).filter(function (y) { return C.basic(y) === C.basic(u.word) && G.audio[y]; });
+        assert.ok(t.length, x.id + ' : ' + u.word);
+      });
+    });
+  });
+});
+test('sauvegarde d’avant cette version : liste vide, rien d’autre ne change', function () {
+  var d = ST.merge({ version: 1, items: { x: { a: 1 } }, words: { y: 1 } });
+  assert.deepStrictEqual(d.hard, {});
+  assert.deepStrictEqual(d.items, { x: { a: 1 } });
+  assert.deepStrictEqual(ST.merge({ hard: { a: 1 } }).hard, { a: 1 });
+});
+
+console.log('\nRelecture');
+
+test('toutes les réponses sont gardées dans l’ordre, avec leur tour', function () {
+  var s = R.create(['a', 'b']);
+  s = R.answer(s, false, { answer: 'x', hint: true });
+  s = R.answer(s, true, { hint: false });
+  s = R.answer(R.pauseDone(s), true, { answer: 'y' });
+  assert.deepStrictEqual(s.log, [{ id: 'a', ok: false, r: 1, a: 'x', h: true }, { id: 'b', ok: true, r: 1 }, { id: 'a', ok: true, r: 2, a: 'y' }]);
+  assert.deepStrictEqual(s.first, { a: false, b: true });
+});
+test('exercice commencé avant cette version : il continue sans erreur', function () {
+  var s = R.create(['a', 'b']); delete s.log;
+  assert.strictEqual(R.answer(R.pauseDone(s), true).log.length, 1);
+});
+
 console.log('\n' + passed + ' réussis, ' + failed + ' échoués\n');
 process.exit(failed ? 1 : 0);

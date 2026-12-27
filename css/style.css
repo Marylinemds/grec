@@ -236,7 +236,7 @@ input:focus, textarea:focus { outline: none; border-color: var(--sea); }
 .collection p { margin: 4px 0; }
 .huge-number { font-size: 5rem; font-weight: 700; line-height: 1; color: var(--sea); }
 .collection .mastered-line { color: var(--small); font-weight: 600; }
-.chips { display: flex; gap: 8px; margin: 12px 0 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
 .chip { flex: 1 1 0; min-height: 40px; padding: 6px 8px; font-size: 0.92rem; border-radius: 20px; white-space: nowrap; }
 .chip.on { background: var(--sea-soft); border-color: var(--sea); color: var(--sea); font-weight: 600; }
 .album-title { display: flex; align-items: baseline; justify-content: space-between; }
@@ -274,6 +274,26 @@ input:focus, textarea:focus { outline: none; border-color: var(--sea); }
 .word-info { padding: 12px 16px; box-shadow: 0 4px 18px rgba(31, 42, 61, 0.16); }
 .word-info p { margin: 2px 0 8px; }
 .text-result { scroll-margin: 90px; }
+
+/* Mots mal prononcés */
+.say-line { line-height: 1.75; margin: 4px 0 8px; }
+.say-line .rword { padding: 5px 4px; margin: 0 -4px; }
+.hard { text-decoration: underline dotted 2px var(--bad); text-underline-offset: 6px; }
+.rword.wrong { background: var(--bad-soft); color: var(--bad); box-shadow: 0 2px 0 var(--bad); text-decoration: none; }
+strong.hard { font-weight: inherit; color: var(--bad); }
+.said-word { margin: 0 0 8px; }
+.said-word .gr-m { font-size: 1.3rem; }
+.said-word.big .gr-m { font-size: 2.2rem; }
+.said-word .audio { vertical-align: middle; }
+.wcard-tag.say { color: var(--bad); font-weight: 600; }
+.mode.past { background: #e9e6df; color: var(--muted); }
+
+/* Relecture */
+.count-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 40px; }
+.count-row p { margin: 0; }
+.count-row .link, .steps-back .link { font-size: 0.88rem; }
+.steps-back { color: var(--muted); margin: 0 0 10px; }
+.steps-back .link { padding: 8px 2px; }
 
 /* Cartes rapides */
 .flip-wrap { overflow: hidden; padding: 6px 0; }

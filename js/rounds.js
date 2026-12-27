@@ -6,20 +6,21 @@
   - Tours suivants : seulement les éléments ratés, réponse cachée, jusqu'à ce que tout soit juste.
   - S'il ne reste qu'un élément, une courte « pause » (autre chose à regarder) passe avant lui.
 
-  État : { items, round, queue, pos, missed, first: { id: bool }, paused }
+  État : { items, round, queue, pos, missed, first: { id: bool }, paused, log: [{ id, ok, r, a, h }] }
+    log : toutes les réponses, pour les relire sans pouvoir les changer. r : tour ; a : réponse tapée ; h : avec indice.
 */
 (function (root) {
   'use strict';
 
   function create(ids) {
-    return { items: ids.slice(), round: 1, queue: ids.slice(), pos: 0, missed: [], first: {}, paused: false };
+    return { items: ids.slice(), round: 1, queue: ids.slice(), pos: 0, missed: [], first: {}, paused: false, log: [] };
   }
 
   function copy(s) {
     var first = {};
     Object.keys(s.first).forEach(function (k) { first[k] = s.first[k]; });
     return { items: s.items.slice(), round: s.round, queue: s.queue.slice(), pos: s.pos,
-             missed: s.missed.slice(), first: first, paused: s.paused };
+             missed: s.missed.slice(), first: first, paused: s.paused, log: (s.log || []).slice() };
   }
 
   function isDone(s) { return s.queue.length === 0; }
@@ -44,11 +45,16 @@
   }
 
   // Réponse à l'élément courant. Seul le premier tour est noté dans « first ».
-  function answer(s, ok) {
+  // detail (facultatif) : { answer, hint }, gardé pour la relecture.
+  function answer(s, ok, detail) {
     var n = copy(s);
     var id = n.queue[n.pos];
     if (n.round === 1) n.first[id] = !!ok;
     if (!ok) n.missed.push(id);
+    var entry = { id: id, ok: !!ok, r: n.round };
+    if (detail && detail.answer !== undefined) entry.a = detail.answer;
+    if (detail && detail.hint) entry.h = true;
+    n.log.push(entry);
     n.pos++;
     n.paused = false;
     if (n.pos >= n.queue.length) {

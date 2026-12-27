@@ -212,7 +212,28 @@
     return out;
   }
 
-  var api = { build: build, spot: spot, credit: credit, readText: readText, record: record, half: half, missing: missing, sideMastered: sideMastered, split: split, mastered: mastered, percent: percent,
+  /*
+    Mots mal prononcés, touchés dans une phrase. Suivi : { id (mot de la collection ou null), w (forme touchée), line (réplique), d (date), ok: [dates réussies] }
+    Un mot sort de la liste après deux jours réussis sans échec entre les deux.
+  */
+  var DAYS = 2;
+  function mark(id, form, line, day) { return { id: id || null, w: form, line: line, d: day, ok: [] }; }
+  // Après un essai : le nouveau suivi, ou null si le mot est acquis.
+  function said(m, ok, day) {
+    var days = !ok ? [] : m.ok.indexOf(day) === -1 ? m.ok.concat(day) : m.ok;
+    return days.length >= DAYS ? null : { id: m.id, w: m.w, line: m.line, d: m.d, ok: days };
+  }
+  // Les mots à travailler maintenant, les plus anciens d'abord. Déjà réussis aujourd'hui : seulement s'il ne reste qu'eux.
+  function toSay(marks, day, max) {
+    var keys = Object.keys(marks).sort(function (a, b) { return marks[a].d < marks[b].d ? -1 : marks[a].d > marks[b].d ? 1 : 0; });
+    var left = keys.filter(function (k) { return marks[k].ok.indexOf(day) === -1; });
+    return { left: left.length, keys: (left.length ? left : keys).slice(0, max) };
+  }
+
+  // Forme enregistrée d'un mot touché : sans la majuscule de début de phrase. name : prénom ou lieu.
+  function sayForm(word, name) { return name ? word : word.toLowerCase(); }
+
+  var api = { sayForm: sayForm, mark: mark, said: said, toSay: toSay, build: build, spot: spot, credit: credit, readText: readText, record: record, half: half, missing: missing, sideMastered: sideMastered, split: split, mastered: mastered, percent: percent,
               unlocked: unlocked, learned: learned, status: status, counts: counts, pickSeries: pickSeries, fromHistory: fromHistory };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Words = api;
