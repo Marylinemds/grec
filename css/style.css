@@ -288,6 +288,10 @@ strong.hard { font-weight: inherit; color: var(--bad); }
 .wcard-tag.say { color: var(--bad); font-weight: 600; }
 .mode.past { background: #e9e6df; color: var(--muted); }
 
+/* Leçon suivante, dans la liste */
+.next-lesson p { margin: 4px 0 0; }
+.next-lesson .block { margin: 10px 0 4px; }
+
 /* Relecture */
 .count-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 40px; }
 .count-row p { margin: 0; }

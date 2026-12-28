@@ -71,7 +71,7 @@ Older saves had one schedule per item: both challenges start from that level (`S
 
 ## Home page
 
-There is no tab bar. The home page shows the mastered words, the next step (`upcoming` in `js/app.js`: session in progress, reviews, lesson in progress, final test, quick test, next lesson) and one tile per section. Every other page starts with « ‹ Accueil ».
+There is no tab bar. The home page shows the mastered words, the next step (`upcoming` in `js/app.js`: session in progress, reviews, lesson in progress, final test, quick test, next lesson) and one tile per section. The next lesson can also be started or continued from « Leçons » (`nextRow`), after its quick test if needed. Every other page starts with « ‹ Accueil ».
 
 ## « Mes mots » and the training
 

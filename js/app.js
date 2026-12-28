@@ -313,8 +313,9 @@
     }
     if (up.mode === 'quiz') {
       var begun = st.quiz && st.quiz.after === up.last && st.quiz.ex;
-      return { title: 'Test rapide', text: 'Sur ' + shortTitle(G.lessons[up.last]) + '. À 80 %, la leçon suivante s’ouvre.',
-               button: begun ? 'Reprendre le test' : 'Commencer le test', run: function () { start('quiz'); }, then: name + ' — ' + lessonName(lesson) };
+      return { title: name, text: lessonName(lesson),
+               extra: h('p', { class: 'muted small-text' }, 'D’abord, un test rapide sur ' + shortTitle(G.lessons[up.last]) + ' : à 80 %, la leçon s’ouvre.'),
+               button: begun ? 'Reprendre le test rapide' : 'Commencer par le test rapide', run: function () { start('quiz'); } };
     }
     if (up.mode === 'lesson') {
       return { title: name, text: lessonName(lesson), button: 'Commencer la leçon', run: function () { start('lesson', up.lesson); }, extra: tomorrowLine(up.lesson) };
@@ -1298,6 +1299,16 @@
 
   /* ---------- Leçons (relecture) ---------- */
 
+  // La leçon suivante : on la commence ou on la continue aussi d'ici, après le test rapide s'il reste à faire.
+  function nextRow(l, inProgress) {
+    var quiz = nextUp().mode === 'quiz';
+    return h('li', { class: 'next-lesson' },
+      h('div', { class: 'grow' }, h('strong', null, lessonTitle(l)),
+        quiz ? h('p', { class: 'muted small-text' }, 'Un test rapide sur la leçon précédente l’ouvre.') : null,
+        h('button', { class: 'primary block', type: 'button', onclick: function () { start(quiz ? 'quiz' : 'lesson', l.id); } },
+          inProgress ? 'Continuer la leçon' : quiz ? 'Commencer par le test rapide' : 'Commencer la leçon')));
+  }
+
   function viewLessons() {
     mount(
       h('h1', null, 'Leçons'),
@@ -1305,6 +1316,7 @@
       h('div', { class: 'card' }, h('ul', { class: 'list' }, G.course.map(function (id) {
         var l = G.lessons[id], d = st.lessonsDone[id];
         var inProgress = !d && st.lessonProgress && st.lessonProgress.id === id;
+        if (!d && nextUp().lesson === id) return nextRow(l, inProgress);
         return h('li', null,
           h('span', { class: 'grow' }, d ? h('a', { href: '#/lecon/' + id }, lessonTitle(l)) : h('span', { class: 'muted' }, lessonTitle(l))),
           h('span', { class: 'tag' }, d ? 'faite le ' + fmtDate(d) : inProgress ? 'en cours' : 'à venir'));
