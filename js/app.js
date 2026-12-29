@@ -251,7 +251,7 @@
         h('ul', null,
           h('li', null, 'Vous retrouvez le grec de mémoire, avant de voir la réponse. Pas de choix multiples.'),
           h('li', null, 'Dire et écrire sont deux défis séparés : chacun a ses propres révisions, jamais le même jour pour un même mot.'),
-          h('li', null, 'Chaque séance commence par un test à froid de ce que vous avez appris, à intervalles croissants (1, 3, 7, 21, 60 jours).'),
+          h('li', null, 'Avant la première leçon du jour, un test à froid sur ce que vous avez appris, à intervalles croissants (1, 3, 7, 21, 60 jours).'),
           h('li', null, 'Avant chaque nouvelle leçon, un test rapide sur la précédente. À 80 % de réussite, la suivante s’ouvre ; sinon, vous reprenez vos erreurs et vous le repassez.'),
           h('li', null, 'Peu de choses nouvelles à la fois : environ 5 par leçon. Autant de leçons par jour que vous voulez.'),
           h('li', null, 'Une erreur revient, réponse cachée, jusqu’à ce qu’elle soit juste. Seule la première réponse compte pour vos progrès.'),
@@ -281,22 +281,39 @@
     go('#/seance');
   }
 
-  /*
-    La prochaine étape : { title, text, button, run, then }. Dans l'ordre : la séance en cours, les révisions,
-    la leçon commencée, le test final (une première fois), le test rapide ou la leçon suivante.
-  */
-  function upcoming() {
-    var up = nextUp(), due = SRS.dueIds(st.items, today), s = sessionInProgress() ? st.session : null;
-    var lesson = up.lesson && G.lessons[up.lesson], name = lesson && shortTitle(lesson);
-    var goLesson = (up.mode === 'quiz' ? 'un test rapide, puis ' : '') + name;
+  // Éléments à revoir aujourd'hui, dont le contenu existe toujours.
+  function dueNow() { return SRS.dueIds(st.items, today).filter(function (key) { return SPEC[SRS.base(key)]; }); }
+
+  // Le test à froid : avant la première leçon du jour seulement. Le reste du temps, il est proposé sans rien retarder.
+  function reviewFirst() {
+    return SRS.reviewFirst(st, nextUp().lesson, today, /[?&]jour=/.test(location.search) ? null : Date.now());
+  }
+
+  // Les révisions à faire ou à finir, ou null.
+  function reviewStep() {
+    var s = sessionInProgress() ? st.session : null, due = dueNow();
     if (s && s.phase === 'test' && !Rounds.isDone(s.test)) {
       var left = s.test.queue.length - s.test.pos;
-      return { title: 'Finir les révisions', text: s.test.round > 1 ? plural(left, 'erreur à reprendre', 'erreurs à reprendre') : 'Encore ' + dueSplit(s.test.queue.slice(s.test.pos)),
-               button: 'Reprendre', run: function () { go('#/seance'); }, then: lesson ? goLesson : null };
+      return { review: true, title: 'Finir les révisions', text: s.test.round > 1 ? plural(left, 'erreur à reprendre', 'erreurs à reprendre') : 'Encore ' + dueSplit(s.test.queue.slice(s.test.pos)),
+               button: 'Reprendre les révisions', run: function () { go('#/seance'); } };
     }
-    if (due.length && !s) {
-      return { title: 'Réviser ' + plural(due.length, 'élément', 'éléments'), text: dueSplit(due),
-               button: 'Commencer les révisions', run: function () { start(null); }, then: lesson ? goLesson : null };
+    if (!due.length) return null;
+    return { review: true, title: 'Réviser ' + plural(due.length, 'élément', 'éléments'), text: dueSplit(due),
+             button: 'Commencer les révisions', run: function () { start(null); } };
+  }
+
+  /*
+    La prochaine étape : { title, text, button, run, then }. Dans l'ordre : les révisions (avant la première
+    leçon du jour), les phrases à transformer, la leçon commencée, le test final (une première fois), le test rapide ou la leçon suivante.
+  */
+  function upcoming() {
+    var up = nextUp(), s = sessionInProgress() ? st.session : null;
+    var lesson = up.lesson && G.lessons[up.lesson], name = lesson && shortTitle(lesson);
+    var goLesson = (up.mode === 'quiz' ? 'un test rapide, puis ' : '') + name;
+    var review = reviewStep();
+    if (review && (!lesson || reviewFirst())) {
+      review.then = lesson ? goLesson : null;
+      return review;
     }
     if (s && (s.phase === 'transform' || s.phase === 'phrase') && transformsToday().length) {
       return { title: 'Je transforme une phrase', text: 'Une phrase connue, un seul mot changé.',
@@ -352,7 +369,7 @@
   }
 
   function viewHome() {
-    var c = wordCounts(), step = upcoming();
+    var c = wordCounts(), step = upcoming(), later = step.review ? null : reviewStep();
     var done = G.course.filter(function (id) { return st.lessonsDone[id]; }).length;
     var goals = G.canDo.filter(function (x) { return canDo(x).green; }).length;
     var hard = Object.keys(st.hard).length, toSay = wordsToSay().left;
@@ -371,6 +388,7 @@
         step.extra || null,
         h('button', { class: 'primary block', type: 'button', onclick: step.run }, step.button),
         step.then ? h('p', { class: 'muted small-text home-then' }, 'Ensuite : ' + step.then) : null,
+        later ? h('button', { class: 'block', type: 'button', onclick: later.run }, later.title + ' (facultatif)') : null,
         step.skip && nextUp().mode !== 'finished' ? h('button', { class: 'link small-text', type: 'button', onclick: function () { start('after'); } }, 'Passer à la leçon suivante sans attendre') : null),
       h('h2', null, 'M’entraîner'),
       h('div', { class: 'tiles' },
@@ -759,10 +777,20 @@
 
   /* ---------- Séance ---------- */
 
+  // Séance d'un autre jour à continuer telle quelle : une leçon commencée, ou le test rapide entre deux leçons à la suite.
+  function resumes(s) {
+    if (s.phase === 'lesson') return !!st.lessonProgress && st.lessonProgress.id === s.lessonId && !st.lessonsDone[s.lessonId];
+    return s.phase === 'quiz' && !reviewFirst();
+  }
+
   function viewSession() {
-    if (!st.session || st.session.day !== today) {
-      var due = SRS.dueIds(st.items, today);
-      st.session = { day: today, phase: due.length ? 'test' : 'after', test: Rounds.create(due), lessonId: null };
+    var s = st.session;
+    if (s && s.day !== today && resumes(s)) {
+      s.day = today;   // le jour a changé pendant une leçon : elle continue
+      save();
+    } else if (!s || s.day !== today) {
+      var due = dueNow(), test = due.length && (!s || !nextUp().lesson || reviewFirst());
+      st.session = { day: today, phase: test ? 'test' : 'after', test: Rounds.create(test ? due : []), lessonId: null };
       save();
     }
     renderSession();
@@ -865,7 +893,8 @@
       lines.push(h('p', { class: 'muted' }, 'justes du premier coup au test à froid (' + p + ' %)'));
       if (score.correct < score.tested) lines.push(h('p', { class: 'small-text muted' }, 'Vos erreurs ont été reprises jusqu’à être justes ; elles reviennent demain.'));
     } else {
-      lines.push(h('p', null, 'Rien à revoir aujourd’hui.'));
+      var waiting = dueNow().length;
+      lines.push(h('p', null, waiting ? plural(waiting, 'élément', 'éléments') + ' à revoir, quand vous voulez, depuis l’accueil.' : 'Rien à revoir aujourd’hui.'));
     }
     if (up.mode === 'finished') {
       lines.push(h('p', null, 'Toutes les leçons disponibles sont faites : aujourd’hui, révision seulement.'), endButton('primary block'));
@@ -962,6 +991,10 @@
   }
 
   function learn(lesson, ids) {
+    if (st.lessonsDone[lesson.id]) return;   // bilan réaffiché
+    today = computeToday();                  // minuit a pu passer pendant la leçon
+    st.session.day = today;
+    st.lastLesson = Date.now();
     ids.forEach(function (id) {
       [id, SRS.sayKey(id)].forEach(function (key) { if (!st.items[key]) st.items[key] = SRS.newItem(today); });
     });
@@ -1301,12 +1334,13 @@
 
   // La leçon suivante : on la commence ou on la continue aussi d'ici, après le test rapide s'il reste à faire.
   function nextRow(l, inProgress) {
-    var quiz = nextUp().mode === 'quiz';
+    var quiz = nextUp().mode === 'quiz', review = reviewFirst() ? reviewStep() : null;
     return h('li', { class: 'next-lesson' },
       h('div', { class: 'grow' }, h('strong', null, lessonTitle(l)),
-        quiz ? h('p', { class: 'muted small-text' }, 'Un test rapide sur la leçon précédente l’ouvre.') : null,
-        h('button', { class: 'primary block', type: 'button', onclick: function () { start(quiz ? 'quiz' : 'lesson', l.id); } },
-          inProgress ? 'Continuer la leçon' : quiz ? 'Commencer par le test rapide' : 'Commencer la leçon')));
+        review ? h('p', { class: 'muted small-text' }, 'Première leçon du jour : d’abord vos révisions.')
+          : quiz ? h('p', { class: 'muted small-text' }, 'Un test rapide sur la leçon précédente l’ouvre.') : null,
+        h('button', { class: 'primary block', type: 'button', onclick: review ? review.run : function () { start(quiz ? 'quiz' : 'lesson', l.id); } },
+          review ? review.button : inProgress ? 'Continuer la leçon' : quiz ? 'Commencer par le test rapide' : 'Commencer la leçon')));
   }
 
   function viewLessons() {

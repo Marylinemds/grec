@@ -1009,6 +1009,19 @@ test('tous les fichiers de l’application sont gardés pour le mode hors ligne'
   (sw.match(/'(?:js|css|fonts|content)\/[^']+'/g) || []).forEach(function (f) { assert.ok(fs.existsSync(path.join(root, f.slice(1, -1))), f); });
 });
 
+console.log('\nTest à froid : avant la première leçon du jour');
+
+test('avant la première leçon du jour, jamais pendant une leçon ni entre deux leçons à la suite', function () {
+  var T = 1800000000000, H = 3600000;
+  function first(st, now) { return S.reviewFirst(st, 'n', '2027-01-02', now); }
+  assert.ok(first({ lessonsDone: { a: '2027-01-01' } }, T));
+  assert.ok(first({ lessonsDone: { a: '2027-01-01' }, lastLesson: T - 9 * H }, T));
+  assert.ok(!first({ lessonsDone: { a: '2027-01-01' }, lastLesson: T - H }, T), 'minuit vient de passer');
+  assert.ok(!first({ lessonsDone: { a: '2027-01-02' } }, T), 'une leçon déjà finie aujourd’hui');
+  assert.ok(!first({ lessonsDone: { a: '2027-01-01' }, lessonProgress: { id: 'n', step: 1 } }, T), 'leçon en cours');
+  assert.ok(first({ lessonsDone: { a: '2027-01-01' }, lessonProgress: { id: 'a', step: 4 } }, T), 'leçon finie hier, bilan resté ouvert');
+});
+
 console.log('\nMots mal prononcés');
 
 test('un mot touché sort de la liste après deux jours réussis de suite', function () {

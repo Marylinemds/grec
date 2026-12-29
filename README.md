@@ -71,7 +71,7 @@ Older saves had one schedule per item: both challenges start from that level (`S
 
 ## Home page
 
-There is no tab bar. The home page shows the mastered words, the next step (`upcoming` in `js/app.js`: session in progress, reviews, lesson in progress, final test, quick test, next lesson) and one tile per section. The next lesson can also be started or continued from « Leçons » (`nextRow`), after its quick test if needed. Every other page starts with « ‹ Accueil ».
+There is no tab bar. The home page shows the mastered words, the next step (`upcoming` in `js/app.js`: reviews before the first lesson of the day, lesson in progress, final test, quick test, next lesson) and one tile per section. The next lesson can also be started or continued from « Leçons » (`nextRow`), after its quick test if needed. Every other page starts with « ‹ Accueil ».
 
 ## « Mes mots » and the training
 
@@ -82,6 +82,10 @@ Every first answer in the cold test, the quick test and the final dictation coun
 A word that was only read in a lesson is shown first (« Découvrir »: meaning, sound, audio), 3 at most per series, and asked at the end of that series (`found` in the save). θα, σε and the articles cannot be guessed alone: they only count inside sentences.
 
 A word has two halves, « Dire » and « Écrire ». A half is mastered with 3 right answers in a row, on at least 2 different days, without a hint. The word is mastered when both halves are. Cold tests from before the collection show in both halves but do not count towards mastery, because the app does not know whether they were said or written.
+
+## When the cold test comes
+
+The cold test comes before the first lesson of the day (`SRS.reviewFirst`). It never interrupts a lesson, even if midnight passes or the lesson is resumed another day, and it is skipped between lessons done in a row: once a lesson was finished today, or less than 3 hours ago. Reviews left over stay on the home page as an optional button.
 
 ## Mispronounced words
 

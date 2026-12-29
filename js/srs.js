@@ -236,6 +236,18 @@
     return out.sort(sayFirst);
   }
 
+  /*
+    Le test à froid passe-t-il avant la leçon « next » ? Oui avant la première leçon du jour. Non pendant une leçon,
+    ni entre deux leçons à la suite : une leçon finie aujourd'hui, ou il y a moins de 3 h (même si minuit est passé).
+    now : heure en ms, ou null pour l'ignorer.
+  */
+  var IN_A_ROW = 3 * 3600 * 1000;
+  function reviewFirst(state, next, today, now) {
+    if (state.lessonProgress && state.lessonProgress.id === next) return false;
+    if (lessonsOn(state.lessonsDone, today)) return false;
+    return !(now && state.lastLesson && Math.abs(now - state.lastLesson) < IN_A_ROW);
+  }
+
   function lessonsOn(lessonsDone, day) {
     return Object.keys(lessonsDone).filter(function (id) { return lessonsDone[id] === day; }).length;
   }
@@ -260,6 +272,7 @@
   }
 
   var api = {
+    reviewFirst: reviewFirst,
     isSay: isSay, base: base, sayKey: sayKey, split: split,
     INTERVALS: INTERVALS, localDate: localDate, addDays: addDays, daysBetween: daysBetween,
     newItem: newItem, review: review, isDue: isDue, dueIds: dueIds, decision: decision,
