@@ -217,6 +217,7 @@
     if (hash === '#/seance') return viewSession();
     if (hash === '#/lecons') return viewLessons();
     if (hash.indexOf('#/lecon/') === 0) return viewLessonStatic(hash.slice(8));
+    if (hash === '#/textes') return viewTexts();
     if (hash.indexOf('#/texte/') === 0) return viewText(hash.slice(8));
     if (hash === '#/test-final') return viewFinalTest();
     if (hash === '#/mots') return viewWords();
@@ -233,7 +234,8 @@
   // En haut de chaque page, sauf l'accueil : « ‹ Accueil », puis la page au-dessus s'il y en a une.
   function crumbs(hash) {
     var nav = document.getElementById('nav');
-    var up = /^#\/mot\//.test(hash) ? ['#/mots', 'Mes mots'] : /^#\/(lecon|texte)\//.test(hash) ? ['#/lecons', 'Leçons'] : null;
+    var up = /^#\/mot\//.test(hash) ? ['#/mots', 'Mes mots'] : /^#\/texte\//.test(hash) ? ['#/textes', 'Textes']
+      : /^#\/lecon\//.test(hash) ? ['#/lecons', 'Leçons'] : null;
     nav.innerHTML = '';
     nav.hidden = !st.onboarded || !/^#\/./.test(hash);
     add(nav, [h('a', { href: '#/' }, '‹ Accueil'), up ? h('a', { href: up[0] }, '‹ ' + up[1]) : null]);
@@ -355,54 +357,68 @@
     sound: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
     write: '<path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M13.5 6.5l4 4"/>',
     words: '<rect x="4" y="7" width="11" height="13" rx="2"/><path d="M8 4h10a2 2 0 0 1 2 2v11"/>',
-    lessons: '<path d="M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2z"/><path d="M12 6v14"/>',
-    progress: '<path d="M4 20h16"/><path d="M7 16v-4M12 16V8M17 16V4"/>',
-    settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+    text: '<path d="M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2z"/><path d="M12 6v14"/>',
     final: '<circle cx="12" cy="9" r="5"/><path d="M9 13l-1 8 4-2 4 2-1-8"/>'
   };
 
-  // Une case de l'accueil. Sans lien (pas encore ouverte) : grisée.
-  function tile(icon, title, info, href, cls) {
-    return h(href ? 'a' : 'div', { class: 'tile' + (cls ? ' ' + cls : '') + (href ? '' : ' off'), href: href || null },
-      h('span', { class: 'tile-icon', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24">' + ICON[icon] + '</svg>' }),
-      h('span', { class: 'tile-title' }, title), h('span', { class: 'tile-info' }, info));
+  function icon(name) { return h('span', { class: 'tile-icon', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24">' + ICON[name] + '</svg>' }); }
+
+  // Un exercice de « M'entraîner » : ce qu'on y fait, puis ce qui reste. On n'affiche que les exercices ouverts.
+  function tile(name, title, what, left, href, cls) {
+    return h('a', { class: 'tile' + (cls ? ' ' + cls : ''), href: href }, icon(name),
+      h('span', { class: 'tile-title' }, title), h('span', { class: 'tile-what' }, what), h('span', { class: 'tile-info' }, left));
   }
 
-  function viewHome() {
-    var c = wordCounts(), step = upcoming(), later = step.review ? null : reviewStep();
-    var done = G.course.filter(function (id) { return st.lessonsDone[id]; }).length;
-    var goals = G.canDo.filter(function (x) { return canDo(x).green; }).length;
+  function bar(n, of, cls) {
+    return h('div', { class: 'bar' + (cls ? ' ' + cls : ''), 'aria-hidden': 'true' }, h('span', { style: 'width:' + (of ? 100 * n / of : 0) + '%' }));
+  }
+
+  // Les exercices ouverts. Vide avant la première leçon.
+  function practice(c) {
+    function left(n) { return n ? plural(n, 'mot', 'mots') + ' à maîtriser' : 'Tout est maîtrisé ✓'; }
     var hard = Object.keys(st.hard).length, toSay = wordsToSay().left;
-    function left(n) { return !c.total ? 'Après la première leçon' : n ? plural(n, 'mot', 'mots') + ' à maîtriser' : 'Tout est maîtrisé ✓'; }
+    var texts = openTexts(), unread = texts.filter(function (t) { return !st.texts[t.id]; }).length;
+    return [
+      c.total ? tile('say', 'Dire', 'Traduire à voix haute', left(c.leftD), '#/dire', 'say') : null,
+      c.total ? tile('write', 'Écrire', 'Traduire par écrit', left(c.leftE), '#/ecrire', 'write') : null,
+      texts.length ? tile('text', 'Textes', 'Lire et repérer vos mots', unread ? plural(unread, 'texte', 'textes') + ' à lire' : 'Tous lus ✓', '#/textes') : null,
+      hard ? tile('sound', 'Prononcer', 'Redire vos mots difficiles', toSay ? plural(toSay, 'mot', 'mots') + ' à travailler' : plural(hard, 'mot', 'mots') + ' à redire un autre jour', '#/prononcer') : null,
+      finalOpen() ? tile('final', 'Test final', '« Je sais lire le grec »', 'Disponible', '#/test-final') : null
+    ].filter(Boolean);
+  }
+
+  /*
+    Trois niveaux, du plus au moins important : les leçons (la prochaine étape), l'entraînement des mots
+    qu'elles débloquent, puis le dictionnaire. Rien de verrouillé n'est montré.
+  */
+  function viewHome() {
+    var c = wordCounts(), step = upcoming(), later = step.review ? null : reviewStep(), exercises = practice(c);
+    var all = G.course, done = all.filter(function (id) { return st.lessonsDone[id]; }).length;
     mount(
       h('p', { class: 'muted home-date' }, fmtDate(today, true)),
-      h('div', { class: 'card home-words' },
-        h('div', { class: 'label' }, 'Mots maîtrisés'),
-        h('p', { class: 'home-count' }, h('span', { class: 'big-number' }, c.both), ' sur ' + c.total),
-        h('div', { class: 'bar', 'aria-hidden': 'true' }, h('span', { style: 'width:' + (c.total ? 100 * c.both / c.total : 0) + '%' })),
-        h('div', { class: 'home-halves' }, h('span', null, 'Dire : ', h('strong', null, c.d)), h('span', null, 'Écrire : ', h('strong', null, c.e)))),
+      h('div', { class: 'home-head' }, h('h2', null, 'Leçons'), h('span', { class: 'muted small-text' }, done + ' sur ' + all.length)),
+      bar(done, all.length, 'lessons'),
       h('div', { class: 'card next' },
-        h('div', { class: 'label' }, 'Prochaine étape'),
+        h('div', { class: 'label' }, done ? 'Prochaine étape' : 'Commencez ici'),
         h('h1', null, step.title),
         h('p', null, step.text),
         step.extra || null,
         h('button', { class: 'primary block', type: 'button', onclick: step.run }, step.button),
         step.then ? h('p', { class: 'muted small-text home-then' }, 'Ensuite : ' + step.then) : null,
         later ? h('button', { class: 'block', type: 'button', onclick: later.run }, later.title + ' (facultatif)') : null,
-        step.skip && nextUp().mode !== 'finished' ? h('button', { class: 'link small-text', type: 'button', onclick: function () { start('after'); } }, 'Passer à la leçon suivante sans attendre') : null),
-      h('h2', null, 'M’entraîner'),
-      h('div', { class: 'tiles' },
-        tile('say', 'Dire', left(c.leftD), c.total ? '#/dire' : null, 'say'),
-        tile('write', 'Écrire', left(c.leftE), c.total ? '#/ecrire' : null, 'write'),
-        c.total || hard ? tile('sound', 'Prononcer', toSay ? plural(toSay, 'mot mal prononcé', 'mots mal prononcés') + ' à travailler'
-          : hard ? plural(hard, 'mot', 'mots') + ' à redire un autre jour' : 'Dans une phrase, touchez un mot mal prononcé pour le retrouver ici', '#/prononcer', 'wide') : null),
-      h('div', { class: 'tiles', style: 'margin-top:22px' },
-        tile('words', 'Mes mots', c.total ? plural(c.total, 'mot débloqué', 'mots débloqués') : 'Votre dictionnaire', '#/mots'),
-        tile('lessons', 'Leçons', done + ' sur ' + G.course.length, '#/lecons'),
-        tile('progress', 'Progrès', goals + ' sur ' + G.canDo.length + ' objectifs', '#/progres'),
-        tile('settings', 'Réglages', 'Voix, sauvegarde', '#/reglages'),
-        finalOpen() ? tile('final', 'Test final', '« Je sais lire le grec »', '#/test-final', 'wide') : null),
-      st.finalTest.passedOn ? h('p', { class: 'milestone center', style: 'margin-top:18px' }, '✓ Je sais lire le grec') : null);
+        step.skip && nextUp().mode !== 'finished' ? h('button', { class: 'link small-text', type: 'button', onclick: function () { start('after'); } }, 'Passer à la leçon suivante sans attendre') : null,
+        done ? null : h('p', { class: 'muted small-text home-then' }, 'Chaque leçon débloque des mots, à perfectionner ensuite dans des exercices.')),
+      h('p', { class: 'home-more' }, h('a', { href: '#/lecons' }, 'Toutes les leçons ›')),
+      exercises.length ? [
+        h('div', { class: 'home-head' }, h('h2', null, 'M’entraîner'),
+          c.total ? h('span', { class: 'muted small-text' }, plural(c.both, 'mot maîtrisé', 'mots maîtrisés') + ' sur ' + c.total) : null),
+        c.total ? bar(c.both, c.total) : null,
+        h('p', { class: 'muted small-text' }, 'En parallèle des leçons : perfectionnez les mots qu’elles ont débloqués.'),
+        h('div', { class: 'tiles' + (exercises.length % 2 ? ' odd' : '') }, exercises)] : null,
+      c.total ? h('a', { class: 'home-row', href: '#/mots' }, icon('words'),
+        h('span', { class: 'grow' }, h('strong', null, 'Mes mots'), h('span', { class: 'muted small-text' }, 'Le dictionnaire de vos ' + c.total + ' mots débloqués')), '›') : null,
+      h('p', { class: 'home-foot' }, done ? h('a', { href: '#/progres' }, 'Progrès') : null, h('a', { href: '#/reglages' }, 'Réglages')),
+      st.finalTest.passedOn ? h('p', { class: 'milestone center' }, '✓ Je sais lire le grec') : null);
   }
 
   function lessonTitle(l) {
@@ -990,6 +1006,13 @@
     else runDialogue(lesson, done);
   }
 
+  // Fin de leçon : ce qu'elle vient d'ouvrir dans « M'entraîner ».
+  function unlockedLine(lesson) {
+    var n = WORDS.list.filter(function (w) { return w.lesson === lesson.id; }).length;
+    var text = G.texts.some(function (t) { return t.after === lesson.id; });
+    return h('p', null, h('strong', null, plural(n, 'mot débloqué', 'mots débloqués') + (text ? ' et un texte' : '')), ' : à travailler quand vous voulez dans « M’entraîner », sur l’accueil.');
+  }
+
   function learn(lesson, ids) {
     if (st.lessonsDone[lesson.id]) return;   // bilan réaffiché
     today = computeToday();                  // minuit a pu passer pendant la leçon
@@ -1165,6 +1188,7 @@
     function summary() {
       learn(lesson, keptIds);
       mount(head(), h('div', { class: 'card' },
+        unlockedLine(lesson),
         h('p', null, 'Ces 5 mots entrent dans vos révisions. Vous les retrouverez demain, à froid.'),
         h('ul', { class: 'list' }, kept.map(function (w) {
           return h('li', { class: 'word-row' }, h('span', { class: 'gr grow' }, w.el), h('span', { class: 'muted' }, w.prompt || w.fr));
@@ -1304,6 +1328,7 @@
     function summary() {
       learn(lesson, ids);
       mount(head(), h('div', { class: 'card' },
+        unlockedLine(lesson),
         h('p', null, 'Les ' + lesson.lines.length + ' répliques entrent dans vos révisions.'),
         h('p', null, 'Demain, le test à froid vous demandera de retraduire le dialogue du français vers le grec.'),
         h('button', { class: 'primary block', onclick: done }, 'Continuer')));
@@ -1346,32 +1371,27 @@
   function viewLessons() {
     mount(
       h('h1', null, 'Leçons'),
-      h('p', { class: 'muted' }, 'Relire une leçon ne change pas le calendrier de révision.'),
-      h('div', { class: 'card' }, h('ul', { class: 'list' }, G.course.map(function (id) {
-        var l = G.lessons[id], d = st.lessonsDone[id];
-        var inProgress = !d && st.lessonProgress && st.lessonProgress.id === id;
-        if (!d && nextUp().lesson === id) return nextRow(l, inProgress);
-        return h('li', null,
-          h('span', { class: 'grow' }, d ? h('a', { href: '#/lecon/' + id }, lessonTitle(l)) : h('span', { class: 'muted' }, lessonTitle(l))),
-          h('span', { class: 'tag' }, d ? 'faite le ' + fmtDate(d) : inProgress ? 'en cours' : 'à venir'));
-      }).concat([
+      h('p', { class: 'muted' }, 'Chaque leçon débloque des mots, à retrouver dans « M’entraîner ». Relire une leçon ne change pas le calendrier de révision.'),
+      h('div', { class: 'card' }, h('ul', { class: 'list' }, G.course.filter(isOpen).map(lessonRow).concat(st.lessonsDone['alpha-6'] ? [
         h('li', null,
-          h('span', { class: 'grow' }, st.lessonsDone['alpha-6']
-            ? h('a', { href: '#/test-final' }, 'Test final — Je sais lire le grec')
-            : h('span', { class: 'muted' }, 'Test final — Je sais lire le grec')),
-          h('span', { class: 'tag' }, st.finalTest.passedOn ? 'réussi le ' + fmtDate(st.finalTest.passedOn)
-            : st.lessonsDone['alpha-6'] ? 'disponible' : 'après l’alphabet 6'))
-      ]))),
-      h('h2', null, 'Textes'),
-      h('p', { class: 'muted' }, 'Facultatifs : un vrai texte, où vous touchez les mots que vous reconnaissez.'),
-      h('div', { class: 'card' }, h('ul', { class: 'list' }, G.texts.map(function (t) {
-        var open = st.lessonsDone[t.after], r = st.texts[t.id], l = G.lessons[t.after];
-        return h('li', null,
-          h('span', { class: 'grow' }, open ? h('a', { href: '#/texte/' + t.id }, t.title) : h('span', { class: 'muted' }, t.title)),
-          h('span', { class: 'tag' }, !open ? 'après ' + (l.type === 'dialogue' ? 'le dialogue ' : 'l’alphabet ') + l.number
-            : r ? r.found + ' / ' + r.of + ' reconnus' : 'à lire'));
-      }))));
+          h('span', { class: 'grow' }, h('a', { href: '#/test-final' }, 'Test final — Je sais lire le grec')),
+          h('span', { class: 'tag' }, st.finalTest.passedOn ? 'réussi le ' + fmtDate(st.finalTest.passedOn) : 'disponible'))] : []))),
+      comingUp(G.course.filter(isClosed)));
   }
+
+  function lessonRow(id) {
+    var l = G.lessons[id], d = st.lessonsDone[id];
+    if (!d) return nextRow(l, !!st.lessonProgress && st.lessonProgress.id === id);
+    return h('li', null, h('span', { class: 'grow' }, h('a', { href: '#/lecon/' + id }, lessonTitle(l))), h('span', { class: 'tag' }, 'faite le ' + fmtDate(d)));
+  }
+
+  // Leçons pas encore ouvertes : repliées, pour ne pas les confondre avec ce qu'on peut faire maintenant.
+  function comingUp(ids) {
+    return ids.length ? h('details', { class: 'coming' }, h('summary', null, plural(ids.length, 'leçon à venir', 'leçons à venir')),
+      h('ul', null, ids.map(function (id) { return h('li', null, lessonTitle(G.lessons[id])); }))) : null;
+  }
+  function isOpen(id) { return !!st.lessonsDone[id] || nextUp().lesson === id; }
+  function isClosed(id) { return !isOpen(id); }
 
   function viewLessonStatic(id) {
     var l = G.lessons[id];
@@ -1398,10 +1418,27 @@
 
   /* ---------- Textes : toucher les mots reconnus ---------- */
 
+  // Les textes ouverts : un après chaque leçon qui en a un.
+  function allTexts() { return G.texts; }
+  function openTexts() { return allTexts().filter(function (t) { return st.lessonsDone[t.after]; }); }
+
+  function viewTexts() {
+    var open = openTexts(), more = allTexts().length - open.length;
+    mount(
+      h('h1', null, 'Textes'),
+      h('p', { class: 'muted' }, 'Un vrai texte en grec : touchez les mots que vous reconnaissez.'),
+      open.length ? h('div', { class: 'card' }, h('ul', { class: 'list' }, open.map(function (t) {
+        var x = st.texts[t.id];
+        return h('li', null, h('span', { class: 'grow' }, h('a', { href: '#/texte/' + t.id }, t.title)),
+          h('span', { class: 'tag' }, x ? x.found + ' / ' + x.of + ' reconnus' : 'à lire'));
+      }))) : null,
+      more ? h('p', { class: 'muted small-text' }, open.length ? 'Vos prochaines leçons ouvriront d’autres textes.' : 'Vos leçons ouvriront bientôt un premier texte.') : null);
+  }
+
   // Un mot touché s'allume partout où il apparaît : on compte des mots différents, pas des répétitions.
   function viewText(id) {
     var t = G.texts.filter(function (x) { return x.id === id; })[0];
-    if (!t || !st.lessonsDone[t.after]) return go('#/lecons');
+    if (!t || !st.lessonsDone[t.after]) return go('#/textes');
     var units = Words.readText(WORDS, t.el, G.nearForms, G.names.concat(G.textNames));
     var touched = {}, shown = false;
     var info = h('div', { class: 'word-zone' }), out = h('div', { class: 'text-result' });
@@ -1465,7 +1502,8 @@
               h('div', { class: 'muted small-text' }, wordMeaning(u, w))), playBtn(w.say, '▶', { mini: true }));
           }))] : null),
         h('button', { class: 'block', type: 'button', onclick: function () { viewText(id); window.scrollTo(0, 0); } }, 'Recommencer'),
-        h('a', { class: 'btn block', href: '#/lecons' }, 'Retour aux leçons')]);
+        nextText(id),
+        h('a', { class: 'btn block', href: '#/textes' }, 'Tous les textes')]);
       out.scrollIntoView({ block: 'nearest' });
     }
 
@@ -1473,6 +1511,12 @@
       h('h1', null, t.title),
       h('p', { class: 'muted' }, 'Touchez les mots que vous reconnaissez. Pas besoin de tout comprendre.'),
       h('div', { class: 'card' }, text), info, see, out);
+  }
+
+  // Après un texte : le prochain qui n'a pas encore été lu.
+  function nextText(id) {
+    var t = openTexts().filter(function (x) { return x.id !== id && !st.texts[x.id]; })[0];
+    return t ? h('a', { class: 'btn block primary', href: '#/texte/' + t.id }, 'Texte suivant') : null;
   }
 
   function sameForm(u, w) { return Compare.basic(u.word) === Compare.basic(w.say); }
@@ -1605,9 +1649,8 @@
       album.innerHTML = '';
       G.course.forEach(function (lid) {
         var list = WORDS.list.filter(function (w) { return w.lesson === lid; });
-        var done = !!st.lessonsDone[lid];
+        if (!st.lessonsDone[lid]) return;
         var shown = list.filter(function (w) {
-          if (!done) return !q && wordFilter === 'all';
           return (wordFilter === 'all' || (wordFilter === 'say' ? hardOf(w.id).length > 0 : (wordStatus(w) === 'mastered') === (wordFilter === 'mastered'))) &&
                  (!q || plain((w.article || '') + ' ' + w.el + ' ' + w.fr + ' ' + w.forms.join(' ')).indexOf(q) !== -1);
         });
@@ -1615,20 +1658,20 @@
         found += shown.length;
         add(album, [
           h('h2', { class: 'album-title' }, shortTitle(G.lessons[lid]),
-            h('span', { class: 'tag' }, done ? plural(list.length, 'mot', 'mots') : list.length + ' à débloquer')),
-          h('div', { class: 'album' }, shown.map(done ? wordCard : function () { return h('div', { class: 'wcard locked', 'aria-hidden': 'true' }, '?'); }))]);
+            h('span', { class: 'tag' }, plural(list.length, 'mot', 'mots'))),
+          h('div', { class: 'album' }, shown.map(wordCard))]);
       });
       if (!found) add(album, h('p', { class: 'muted' }, 'Aucun mot ici pour l’instant.'));
     }
 
     mount(
       h('h1', null, 'Mes mots'),
+      h('p', { class: 'muted' }, 'Votre dictionnaire : les mots débloqués par vos leçons.'),
       h('div', { class: 'card center collection' },
         h('div', { class: 'huge-number' }, open.length),
         h('p', null, open.length > 1 ? 'mots débloqués' : 'mot débloqué', h('span', { class: 'muted' }, ' sur ' + WORDS.list.length)),
         h('p', { class: 'mastered-line' }, plural(known, 'maîtrisé', 'maîtrisés')),
-        open.length ? h('div', { class: 'row' }, h('a', { class: 'btn primary', href: '#/dire' }, 'Dire'), h('a', { class: 'btn primary', href: '#/ecrire' }, 'Écrire'))
-              : h('p', { class: 'muted small-text' }, 'L’entraînement s’ouvre après votre première leçon.')),
+        open.length ? null : h('p', { class: 'muted small-text' }, 'Les premiers arrivent avec votre première leçon.')),
       search, h('div', { class: 'chips' }, chips), album);
     draw();
   }

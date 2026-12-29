@@ -71,7 +71,9 @@ Older saves had one schedule per item: both challenges start from that level (`S
 
 ## Home page
 
-There is no tab bar. The home page shows the mastered words, the next step (`upcoming` in `js/app.js`: reviews before the first lesson of the day, lesson in progress, final test, quick test, next lesson) and one tile per section. The next lesson can also be started or continued from « Leçons » (`nextRow`), after its quick test if needed. Every other page starts with « ‹ Accueil ».
+Three blocks, most important first: « Leçons » (progress, and the next step from `upcoming` in `js/app.js`), « M'entraîner » (`practice`: Dire, Écrire, Textes, Prononcer and the final test, for the words the lessons unlocked), then « Mes mots », the dictionary. Nothing locked is shown: an exercise appears once it can be used, and later lessons are folded under « leçons à venir ».
+
+There is no tab bar. The next step is, in this order: reviews before the first lesson of the day, lesson in progress, final test, quick test, next lesson. The next lesson can also be started or continued from « Leçons » (`nextRow`), after its quick test if needed. Every other page starts with « ‹ Accueil ».
 
 ## « Mes mots » and the training
 
@@ -103,7 +105,7 @@ A right answer with a hint counts as right for the 80 % rule. In the cold test t
 
 ## Texts
 
-Each text opens after its lesson, is optional and blocks nothing. The user taps the words they recognise, then « Voir » shows the learned words they missed. Repeats count once, and names and unlearned words do not count. The result is only shown in Leçons: it changes neither the reviews nor the word accuracy. The French translation in `content/texts.js` is for checking the content, and the app does not show it.
+Each text opens after its lesson, is optional and blocks nothing. The user taps the words they recognise, then « Voir » shows the learned words they missed. Repeats count once, and names and unlearned words do not count. The result is only shown in « Textes »: it changes neither the reviews nor the word accuracy. The French translation in `content/texts.js` is for checking the content, and the app does not show it.
 
 ## Trying it on the computer
 
