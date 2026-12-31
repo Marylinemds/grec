@@ -2,6 +2,7 @@
 GREC.addLesson({
   id: 'dlg-9',
   type: 'dialogue',
+  keep: ['treis', 'magazi', 'tora', 'exi', 'tipota'],
   number: 9,
   title: 'Τι ώρα είναι;',
   titleFr: 'Quelle heure est-il ?',

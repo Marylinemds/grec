@@ -2,6 +2,7 @@
 GREC.addLesson({
   id: 'dlg-5',
   type: 'dialogue',
+  keep: ['aderfia', 'echo', 'kori', 'athina', 'oikogeneia'],
   number: 5,
   title: 'Η οικογένειά μου',
   titleFr: 'Ma famille',

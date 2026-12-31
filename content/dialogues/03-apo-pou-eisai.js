@@ -2,6 +2,7 @@
 GREC.addLesson({
   id: 'dlg-3',
   type: 'dialogue',
+  keep: ['pou', 'gallia', 'parisi', 'alla', 'meno'],
   number: 3,
   title: 'Από πού είσαι;',
   titleFr: 'Tu es d’où ?',

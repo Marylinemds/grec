@@ -1,5 +1,9 @@
 /*
-  Dialogue. Chaque réplique est un élément de révision : on voit le français, on retrouve le grec.
+  Dialogue. On écoute, on comprend et on répète tout ; on n'apprend par cœur que 5 mots.
+
+  « keep » : ces 5 mots (identifiants de content/words.js). Ce sont des éléments de révision.
+  Chaque réplique en est un aussi, sous forme de phrase à trou : un seul mot manque, toujours un mot appris
+  (choisi par Words.gapWords ; « gap » dans la réplique impose lequel). Les autres mots se découvrent à l'entraînement.
 
   « parts » : la réponse découpée en morceaux. Le premier choix de chaque morceau
   est la réponse de référence ; les suivants sont des variantes acceptées.
@@ -13,13 +17,15 @@
   « transforms » (« Je transforme une phrase ») : une réplique connue, avec UN SEUL mot changé.
   N’utiliser que des mots et des formes déjà appris (node tests/run.js le vérifie).
     from : la réplique de départ ;  swap : [mot de départ, nouveau mot] ;
-    uses : l’élément de révision qui a appris le nouveau mot ;
+    uses : la réplique ou le mot où le nouveau mot a été vu ;
+    Seul le nouveau mot est demandé, et seulement une fois appris (Words.swapGap).
     fr   : la consigne, avec le mot changé en **gras** ;  parts, traps : comme ci-dessus.
   Elles sont proposées dans l’ordre de la liste, et n’entrent pas dans les révisions.
 */
 GREC.addLesson({
   id: 'dlg-1',
   type: 'dialogue',
+  keep: ['kalimera', 'parakalo', 'nero', 'dyo', 'evro'],
   number: 1,
   title: 'Στο καφενείο',
   titleFr: 'Au café du village',
@@ -32,7 +38,7 @@ GREC.addLesson({
       parts: [['Καλημέρα!', 'Καλημέρα σας!', 'Γεια σας!'], ['Τι θα πάρετε;']],
       fr: 'Bonjour ! Qu’est-ce que vous prenez ?',
       lit: 'Bonne-journée ! Quoi allez-vous prendre ?' },
-    { id: 'kaf-2', speaker: 'K',
+    { id: 'kaf-2', speaker: 'K', gap: 'kafes',
       parts: [['Έναν ελληνικό καφέ, παρακαλώ.', 'Παρακαλώ, έναν ελληνικό καφέ.'],
               ['Πόσο κάνει;', 'Πόσο κοστίζει;', 'Πόσο είναι;']],
       fr: 'Un café grec, s’il vous plaît. C’est combien ?',

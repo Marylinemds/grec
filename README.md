@@ -41,7 +41,7 @@ tests/serve.js        local server for trying the app
 
 1. Copy an existing file in `content/` (for example `content/dialogues/01-kafeneio.js`) and change its text and `id`.
 2. In `content/index.js`, add its path to `files` and its `id` to `course`.
-3. For a dialogue, add its new words to `content/words.js`, and new forms of known words. The comment at the top explains the format.
+3. For a dialogue, add its new words to `content/words.js`, and new forms of known words. The comment at the top explains the format. List the 5 words to learn in `keep`: every line needs at least one learned word (the tests check it).
 4. Generate its audio. This only creates what is missing, and removes files no longer used:
    ```powershell
    tools\voice\venv\Scripts\python tools\make-audio.py
@@ -62,6 +62,12 @@ tools\voice\venv\Scripts\python -m pip install -r tools\requirements.txt
 JOY is licensed CC BY-NC 4.0: keep the credit in Réglages, and don't use the audio commercially.
 
 In a dialogue, `parts` holds the accepted answers: the first option of each part is the reference, the others are accepted variants. `traps` are common mistakes that get a specific explanation. `transforms` holds the sentences for « Je transforme une phrase »: a known line with one word changed, using only words and forms already learned. The comment at the top of the dialogue file explains the format.
+
+## Dialogues
+
+The whole dialogue is heard, understood and repeated, but only 5 words (`keep`) are learned by heart. Then each line is shown in Greek with one word missing, always a word learned in this lesson or before (`Words.gapWords`). The 5 words and the 6 lines enter the reviews. In the reviews, a line has two words missing once it reaches the 21-day interval, if it holds two learned words. The filled line is checked against the accepted answers (`Words.checkGaps`), and only the missing words count in « Mes mots ».
+
+The other words of the dialogue are discovered in « Dire » and « Écrire », 3 at most per series. Writing whole lines is an optional challenge on the lesson page (`#/defi/…`): it never changes the reviews. « Je transforme une phrase » asks only for the changed word, once the last written answer for that word was right without a hint.
 
 ## Saying and writing
 
@@ -123,7 +129,7 @@ To test the schedule, add `?jour=2027-01-15` before the `#` in the address (for 
 node tests/run.js
 ```
 
-These cover the review schedule (1, 3, 7, 21, 60 days; a miss comes back the next day), the 80 % rule, the quick test before each new lesson (no daily limit, never changes the schedule), the "green after two successes 7 days apart" rule, answer checking, variants and common mistakes, the strict dictation, and the course content: 24 letters, 5 kept words per lesson, final-test reading words that never appear in the lessons, dictation words that were all learned, sentences to transform (one word changed, only learned words), « Mes mots » (every dialogue word is there, training never asks for an unseen form, accuracy word by word, mastery), and audio for every word and line.
+These cover the review schedule (1, 3, 7, 21, 60 days; a miss comes back the next day), the 80 % rule, the quick test before each new lesson (no daily limit, never changes the schedule), the "green after two successes 7 days apart" rule, answer checking, variants and common mistakes, the strict dictation, and the course content: 24 letters, 5 kept words per lesson, final-test reading words that never appear in the lessons, dictation words that were all learned, sentences to transform (one word changed, only learned words), sentences with missing words (5 words per dialogue, never an unlearned word), « Mes mots » (every dialogue word is there, training never asks for an unseen form, accuracy word by word, mastery), and audio for every word and line.
 
 ## Putting it on your phone (GitHub Pages)
 

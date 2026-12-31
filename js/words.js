@@ -18,7 +18,7 @@
   /*
     Tous les mots du cours, dans l'ordre des leçons :
     { id, el, article, fr, ask, say (question et réponse de la carte rapide), note, also (autres réponses justes), base, quick,
-      lesson (débloqué), learn (appris, ou null si seulement lu), forms }
+      lesson (débloqué), learn (appris, ou null : à découvrir à l'entraînement), forms }
   */
   function build(G) {
     var list = [], byId = {}, single = {}, phrases = [];
@@ -36,14 +36,15 @@
         put(w); form(w, x.el);
         (x.alts || []).forEach(function (a) { form(w, a); });   // μπίρα compte pour μπύρα
       });
+      var keep = G.lessons[lid].keep || [];   // dialogue : les 5 mots à apprendre
       ((G.words || {})[lid] || []).forEach(function (x) {
-        var w = byId[x.id];
+        var w = byId[x.id], learn = keep.indexOf(x.id) !== -1 ? lid : null;
         if (!w) {
           w = { id: x.id, el: x.el, article: x.article, fr: x.fr, ask: x.ask || x.fr, say: x.seen || x.el, also: x.also || [], note: x.note || null,
-                base: !!x.base, quick: x.quick !== false, lesson: lid, learn: lid, forms: [] };
+                base: !!x.base, quick: x.quick !== false, lesson: lid, learn: learn, forms: [] };
           put(w); form(w, x.el);
         }
-        if (!w.learn) w.learn = lid;
+        if (!w.learn) w.learn = learn;
         (x.forms || []).forEach(function (f) { form(w, f); });
       });
     });
@@ -86,6 +87,72 @@
       var k = Compare.basic(m[2]);
       return { before: m[1], word: m[2], after: m[3], id: s.id || near[k] || null, name: !!isName[k] };
     });
+  }
+
+  /*
+    Phrases à trou. Une phrase est découpée en morceaux { before, word, after, id } (readText) ;
+    un trou est le numéro d'un morceau.
+  */
+  function pieces(index, text, names) { return readText(index, text, {}, names); }
+
+  /*
+    Trous possibles d'une réplique, dans l'ordre où ils sont ajoutés. Seulement des mots appris dans cette leçon ou avant,
+    sous la forme apprise (« είναι », pas « είσαι ») ; « gap » permet une autre forme, choisie à la main.
+    D'abord « gap », puis les mots de la leçon, puis les mots peu demandés jusque-là (used : id → nombre).
+  */
+  function gapWords(index, units, lesson, course, gap, used) {
+    var here = course.indexOf(lesson);
+    function rank(i) {
+      var u = units[i], w = index.byId[u.id];
+      return (u.id === gap ? 0 : 100) + (w.learn === lesson ? 0 : 20) + Math.min((used && used[u.id]) || 0, 9) + i / 100;
+    }
+    var seen = {};
+    return units.map(function (u, i) { return i; }).filter(function (i) {
+      var w = units[i].id && index.byId[units[i].id];
+      if (!w || !w.quick || !w.learn || course.indexOf(w.learn) > here || seen[w.id]) return false;
+      if (w.id !== gap && Compare.basic(units[i].word) !== Compare.basic(w.say)) return false;
+      return (seen[w.id] = true);
+    }).sort(function (a, b) { return rank(a) - rank(b); });
+  }
+
+  // Phrase transformée : le trou est le mot changé, ou null si ce mot n'est pas de ceux qu'on apprend seuls (prénom, autre forme).
+  function swapGap(index, units, word) {
+    for (var i = 0; i < units.length; i++) {
+      var u = units[i], w = u.id && index.byId[u.id];
+      if ((' ' + Compare.basic(u.word) + ' ').indexOf(' ' + Compare.basic(word) + ' ') === -1) continue;
+      return w && w.quick && Compare.basic(u.word) === Compare.basic(w.say) ? i : null;
+    }
+    return null;
+  }
+
+  // La phrase complète, avec les réponses à la place des trous.
+  function fillGaps(units, gaps, answers) {
+    return units.map(function (u, i) {
+      var n = gaps.indexOf(i);
+      return u.before + (n === -1 ? u.word : answers[n]) + u.after;
+    }).join(' ');
+  }
+
+  /*
+    Vérifie les mots manquants, écrits à la suite. La phrase remplie est comparée aux réponses acceptées de la réplique :
+    ses variantes et ses explications d'erreurs servent aussi ici. La phrase entière écrite en toutes lettres est acceptée.
+    Renvoie { r: résultat de Compare.check, answer: phrase remplie, words: [{ id, ok }] }
+  */
+  function checkGaps(units, gaps, answer, spec) {
+    var left = answer.trim().split(/\s+/).filter(Boolean);
+    var answers = gaps.map(function (g, n) {
+      var size = units[g].word.split(' ').length;
+      return (n === gaps.length - 1 ? left.splice(0) : left.splice(0, size)).join(' ');
+    });
+    var filled = fillGaps(units, gaps, answers), r = Compare.check(filled, spec);
+    if (!r.ok) {
+      var whole = Compare.check(answer, spec);
+      if (whole.ok) { r = whole; filled = answer; }
+    }
+    function plain(s) { return Compare.stripAccents(Compare.basic(s)).replace(/ς/g, 'σ'); }
+    return { r: r, answer: filled, words: gaps.map(function (g, n) {
+      return { id: units[g].id, ok: r.ok || plain(answers[n]) === plain(units[g].word) };
+    }) };
   }
 
   function add(rec, ok, day, how) {
@@ -233,7 +300,7 @@
   // Forme enregistrée d'un mot touché : sans la majuscule de début de phrase. name : prénom ou lieu.
   function sayForm(word, name) { return name ? word : word.toLowerCase(); }
 
-  var api = { sayForm: sayForm, mark: mark, said: said, toSay: toSay, build: build, spot: spot, credit: credit, readText: readText, record: record, half: half, missing: missing, sideMastered: sideMastered, split: split, mastered: mastered, percent: percent,
+  var api = { pieces: pieces, gapWords: gapWords, swapGap: swapGap, fillGaps: fillGaps, checkGaps: checkGaps, sayForm: sayForm, mark: mark, said: said, toSay: toSay, build: build, spot: spot, credit: credit, readText: readText, record: record, half: half, missing: missing, sideMastered: sideMastered, split: split, mastered: mastered, percent: percent,
               unlocked: unlocked, learned: learned, status: status, counts: counts, pickSeries: pickSeries, fromHistory: fromHistory };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Words = api;

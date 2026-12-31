@@ -33,7 +33,7 @@ Nothing is coded yet. This document has three parts: **1. Plan**, **2. Screens**
    - From the 3rd lesson of the day, one discreet line shows how many reviews are planned tomorrow.
 3. **New lesson** (if allowed) – alphabet lesson or dialogue (detailed in Screens).
 4. **Missed items** from step 1 come back once more at the end, until produced correctly (does not change the schedule).
-5. **Je transforme une phrase** (after the first dialogue) – up to 3 a day. French variant of a known line with one word changed; you write it in Greek from memory. Only learned words and forms, prepared and checked answers, usual correction rounds. Offered once the line and the new word were both recalled in a cold test. Right first time → done; otherwise it returns another day. Never part of the reviews, the 80% rule or Progrès.
+5. **Je transforme une phrase** (after the first dialogue) – up to 3 a day. French variant of a known line with one word changed; the Greek is shown and you write only the changed word, from memory. Prepared and checked answers, usual correction rounds. Offered once the lesson is done and the new word was last written right without a hint. Right first time → done; otherwise it returns another day. Never part of the reviews, the 80% rule or Progrès.
 
 ### Review schedule
 - Intervals: **1, 3, 7, 21, 60 days**, then every 60 days.
@@ -84,8 +84,9 @@ All mobile first: one column, large touch targets, cream background, deep blue i
    1. *Écouter*: whole dialogue, Greek only, ▶ all / ▶ per line.
    2. *Comprendre*: Greek and French side by side (Greek left, French right; stacked on narrow screens), literal translation in grey where useful, numbered notes under it.
    3. *Répéter*: line by line: ▶, repeat aloud (shadowing), self-judge.
-   4. *Produire*: French → you type the Greek, repeat until correct.
-   5. The 6 lines enter the schedule. Tomorrow's cold test = translating the dialogue back from French.
+   4. *Cinq mots*: only 5 words are learned: shown one by one, then typed, with hints.
+   5. *Compléter*: French + the Greek line with one learned word missing; type that word, repeat until correct. No choices.
+   6. The 5 words and the 6 lines with gaps enter the schedule. Translating whole lines is only an optional challenge on the lesson page.
 6. **Je transforme une phrase**: French sentence with the changed word in bold, Greek field, usual correction.
 7. **Test final « Je sais lire le grec »**:
    - Part 1 *Lire*: 8 unseen words; read aloud, ▶, self-judge.

@@ -2,6 +2,7 @@
 GREC.addLesson({
   id: 'dlg-2',
   type: 'dialogue',
+  keep: ['me-lene', 'nai', 'ochi', 'edo', 'fili'],
   number: 2,
   title: 'Πώς σε λένε;',
   titleFr: 'Comment tu t’appelles ?',

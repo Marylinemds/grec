@@ -2,6 +2,7 @@
 GREC.addLesson({
   id: 'dlg-6',
   type: 'dialogue',
+  keep: ['douleia', 'scholeio', 'proi', 'vrady', 'pote'],
   number: 6,
   title: 'Τι δουλειά κάνεις;',
   titleFr: 'Tu fais quoi comme travail ?',

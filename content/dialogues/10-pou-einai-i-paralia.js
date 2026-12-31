@@ -2,6 +2,7 @@
 GREC.addLesson({
   id: 'dlg-10',
   type: 'dialogue',
+  keep: ['paralia', 'eftheia', 'dexia', 'makria', 'aristera'],
   number: 10,
   title: 'Πού είναι η παραλία;',
   titleFr: 'Où est la plage ?',

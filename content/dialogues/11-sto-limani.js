@@ -2,6 +2,7 @@
 GREC.addLesson({
   id: 'dlg-11',
   type: 'dialogue',
+  keep: ['eisitirio', 'epistrofi', 'ploio', 'fevgei', 'ftanei'],
   number: 11,
   title: 'Στο λιμάνι',
   titleFr: 'Au port',

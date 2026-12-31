@@ -2,6 +2,7 @@
 GREC.addLesson({
   id: 'dlg-8',
   type: 'dialogue',
+  keep: ['oriste', 'thelo', 'kilo', 'pente', 'doro'],
   number: 8,
   title: 'Στην αγορά',
   titleFr: 'Au marché',

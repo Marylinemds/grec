@@ -435,14 +435,11 @@ test('aucune phrase transformée ne peut entrer dans les révisions', function (
 });
 
 var TL = [{ id: 't1', from: 'a', uses: 'x' }, { id: 't2', from: 'a', uses: 'y' }, { id: 't3', from: 'b', uses: 'x' }, { id: 't4', from: 'b', uses: 'y' }];
-function seen(ok) { return { history: [{ d: '2027-01-01', ok: ok }] }; }
-var ALL = { a: seen(true), b: seen(true), x: seen(true), y: seen(true) };
-function pick(items, log, day) { return S.pickTransforms(TL, items, log, day || '2027-01-02', 3); }
-test('rien tant que la réplique et le mot n’ont pas été retrouvés au test à froid', function () {
+var ALL = { x: true, y: true };
+function pick(known, log, day) { return S.pickTransforms(TL, function (t) { return !!known[t.uses]; }, log, day || '2027-01-02', 3); }
+test('rien tant que le nouveau mot n’est pas su', function () {
   assert.deepStrictEqual(pick({}, {}), []);
-  assert.deepStrictEqual(pick({ a: S.newItem('2027-01-02'), x: seen(true) }, {}), []);
-  assert.deepStrictEqual(pick({ a: seen(false), x: seen(true) }, {}), []);
-  assert.deepStrictEqual(pick({ a: seen(true), x: seen(true), y: seen(false) }, {}), ['t1']);
+  assert.deepStrictEqual(pick({ x: true }, {}), ['t1', 't3']);
 });
 test('trois au plus par jour, dans l’ordre', function () {
   assert.deepStrictEqual(pick(ALL, {}), ['t1', 't2', 't3']);
@@ -628,10 +625,88 @@ test('chaque mot des dialogues est dans la collection, débloqué au plus tard d
       var t = toks(C.reference(x));
       W.spot(WX, t).forEach(function (s) {
         if (!s.id) { assert.ok(names.indexOf(t[s.from].k) !== -1, x.id + ' : ' + t[s.from].k); return; }
-        assert.ok(G.course.indexOf(WX.byId[s.id].learn) <= n, x.id + ' : ' + s.id);
+        assert.ok(G.course.indexOf(WX.byId[s.id].lesson) <= n, x.id + ' : ' + s.id);
       });
     });
   });
+});
+test('dialogue : 5 mots à apprendre, vus pour la première fois dans cette leçon et présents dans ses répliques', function () {
+  var n = 0;
+  G.course.forEach(function (lid) {
+    var l = G.lessons[lid];
+    if (!l.lines) return;
+    n++;
+    assert.strictEqual(new Set(l.keep).size, 5, lid);
+    var text = ' ' + l.lines.map(function (x) { return C.basic(C.reference(x)); }).join(' | ') + ' ';
+    l.keep.forEach(function (id) {
+      var w = WX.byId[id];
+      assert.ok(w && w.lesson === lid && w.learn === lid && w.quick, lid + ' : ' + id);
+      assert.ok(text.indexOf(' ' + C.basic(w.say) + ' ') !== -1, lid + ' : ' + w.say);
+    });
+    WX.list.forEach(function (w) { if (w.learn === lid) assert.ok(l.keep.indexOf(w.id) !== -1, w.id); });
+  });
+  assert.strictEqual(n, 11);
+});
+// Chaque réplique avec ses morceaux et ses trous possibles, comme dans l'application.
+function eachGap(fn) {
+  G.course.forEach(function (lid, n) {
+    (G.lessons[lid].lines || []).forEach(function (x) {
+      var u = W.pieces(WX, C.reference(x), G.names);
+      fn(x, u, W.gapWords(WX, u, lid, G.course, x.gap, {}), n);
+    });
+  });
+}
+test('phrases à trou : chaque réplique en a un, toujours un mot appris, sous sa forme apprise', function () {
+  eachGap(function (x, u, g, n) {
+    assert.ok(g.length, x.id);
+    g.forEach(function (i) {
+      var w = WX.byId[u[i].id];
+      assert.ok(w.learn && G.course.indexOf(w.learn) <= n, x.id + ' : ' + u[i].word);
+      assert.ok(w.id === x.gap || C.basic(w.say) === C.basic(u[i].word), x.id + ' : ' + u[i].word);
+    });
+    assert.strictEqual(new Set(g).size, g.length);
+  });
+});
+test('phrases à trou : le bon mot est juste, un autre est faux, l’accent est toléré', function () {
+  eachGap(function (x, u, g) {
+    [g.slice(0, 1), g.slice(0, 2).sort(function (a, b) { return a - b; })].forEach(function (gaps) {
+      var right = gaps.map(function (i) { return u[i].word; }).join(' ');
+      var r = W.checkGaps(u, gaps, right, x);
+      assert.ok(r.r.level === 'exact' && r.answer === C.reference(x), x.id);
+      assert.ok(r.words.every(function (w) { return w.ok; }), x.id);
+      assert.ok(W.checkGaps(u, gaps, C.stripAccents(right).toLowerCase(), x).r.ok, x.id + ' sans accents');
+      assert.ok(W.checkGaps(u, gaps, C.reference(x), x).r.ok, x.id + ' : phrase entière');
+      var bad = W.checkGaps(u, gaps, 'ψψψ', x);
+      assert.ok(!bad.r.ok && !bad.words[0].ok, x.id);
+      // La réponse gardée est relue plus tard avec la seule réplique : même verdict.
+      assert.ok(C.check(r.answer, x).ok && !C.check(bad.answer, x).ok, x.id);
+    });
+  });
+});
+test('phrases à trou : deux mots manquants, un seul juste → seul l’autre compte faux', function () {
+  var x = G.lessons['dlg-1'].lines[2], u = W.pieces(WX, C.reference(x), G.names);
+  var r = W.checkGaps(u, [0, 1], 'δύο νερό', x);
+  assert.ok(!r.r.ok);
+  assert.strictEqual(r.words.map(function (w) { return w.id + w.ok; }).join(), 'dyotrue,evrofalse');
+});
+test('phrases à trou : l’explication d’une erreur fréquente reste donnée', function () {
+  var x = G.lessons['dlg-1'].lines[1], u = W.pieces(WX, C.reference(x), G.names);
+  assert.strictEqual(u[2].word, 'καφέ');
+  assert.ok(/perd son -ς/.test(W.checkGaps(u, [2], 'καφές', x).r.messages.join()));
+});
+test('phrases transformées : seul le mot changé manque, et c’est un mot de la collection qu’on peut apprendre', function () {
+  var n = 0;
+  G.course.forEach(function (lid) {
+    (G.lessons[lid].transforms || []).forEach(function (t) {
+      var u = W.pieces(WX, C.reference(t), G.names), g = W.swapGap(WX, u, t.swap[1]);
+      if (g === null) return;
+      n++;
+      assert.ok(C.basic(u[g].word).split(' ').indexOf(C.basic(t.swap[1])) !== -1, t.id);   // « με » dans « με λένε »
+      assert.ok(W.checkGaps(u, [g], u[g].word, t).r.ok, t.id);
+      assert.ok(!W.checkGaps(u, [g], C.basic(u[g].word).replace(C.basic(t.swap[1]), C.basic(t.swap[0])), t).r.ok, t.id);
+    });
+  });
+  assert.strictEqual(n, 41);
 });
 test('une carte rapide ne demande jamais une forme jamais vue', function () {
   var words = [], text = '';

@@ -38,8 +38,12 @@
   }
 
   function buildIndex() {
+    WORDS = Words.build(G);
     G.course.forEach(function (lid) {
       (G.lessons[lid].transforms || []).forEach(function (t) {
+        t.lesson = lid;
+        t.units = Words.pieces(WORDS, Compare.reference(t), G.names);
+        t.gap = Words.swapGap(WORDS, t.units, t.swap[1]);
         TRANS.push(t);
         VIEW[t.id] = { el: Compare.reference(t), fr: t.fr.replace(/\*\*/g, ''), transform: true };
       });
@@ -52,14 +56,21 @@
         SPEC[w.id] = { id: w.id, kind: 'word', lesson: lid, el: w.el, article: w.article, alts: w.alts,
                        fr: w.prompt || w.fr, audio: w.el, sound: w.sound || w.hint, tip: w.tip };
       });
+      (l.keep || []).forEach(function (id) {
+        var w = WORDS.byId[id];
+        SPEC[id] = Object.assign(wordSpec(w), { id: id, lesson: lid, fr: w.ask, audio: w.say });
+      });
+      var used = {};
       (l.lines || []).forEach(function (x) {
         var c = l.characters[x.speaker];
+        var units = Words.pieces(WORDS, Compare.reference(x), G.names);
+        var gaps = Words.gapWords(WORDS, units, lid, G.course, x.gap, used);
+        used[units[gaps[0]].id] = (used[units[gaps[0]].id] || 0) + 1;
         SPEC[x.id] = { id: x.id, kind: 'line', lesson: lid, parts: x.parts, traps: x.traps, fr: x.fr,
-                       audio: Compare.reference(x), who: c.el + ', ' + c.fr };
+                       audio: Compare.reference(x), who: c.el + ', ' + c.fr, units: units, gaps: gaps };
         VIEW[x.id] = { el: Compare.reference(x), fr: x.fr };
       });
     });
-    WORDS = Words.build(G);
     WORDS.list.forEach(function (w) { if (!VIEW[w.id]) VIEW[w.id] = { el: w.say, fr: w.ask, card: true }; });
     G.finalTest.reading.forEach(function (w, i) { VIEW['ftr-' + i] = { el: w.el, fr: w.fr }; });
     G.finalTest.dictation.forEach(function (w, i) { VIEW['ftd-' + i] = { el: w.el, fr: w.fr }; });
@@ -72,7 +83,11 @@
     if (Object.keys(st.items).some(function (id) { return !SRS.isSay(id) && !st.items[SRS.sayKey(id)]; })) Storage.backup();
     startWords();
     // Une leçon déjà terminée n'a plus de progression en cours.
-    if (st.lessonProgress && st.lessonsDone[st.lessonProgress.id] && st.lessonProgress.step < 4) st.lessonProgress = null;
+    if (st.lessonProgress && st.lessonsDone[st.lessonProgress.id] &&
+        st.lessonProgress.step < (G.lessons[st.lessonProgress.id].type === 'dialogue' ? 5 : 4)) st.lessonProgress = null;
+    // Dialogue commencé quand la 4e étape demandait d'écrire les répliques entières : on reprend aux 5 mots.
+    var ex = st.lessonProgress && st.lessonProgress.step === 3 && st.lessonProgress.ex;
+    if (ex && ex.items.some(function (id) { return SPEC[id] && SPEC[id].kind === 'line'; })) { st.lessonProgress.ex = null; save(); }
     window.addEventListener('hashchange', route);
     window.addEventListener('popstate', function () { if (onBack) onBack(); });
     route();
@@ -94,6 +109,17 @@
   function startWords() {
     if (!st.words) st.words = Words.fromHistory(WORDS, st.items);
     st.words = Words.split(st.words);
+    // Dialogues terminés avant que leurs 5 mots n'entrent seuls dans les révisions.
+    Object.keys(st.lessonsDone).forEach(function (lid) {
+      ((G.lessons[lid] || {}).keep || []).forEach(function (id) {
+        [id, SRS.sayKey(id)].forEach(function (key) { if (!st.items[key]) st.items[key] = SRS.newItem(computeToday()); });
+      });
+    });
+    // Mots déjà demandés avant que les dialogues n'en gardent que 5 : ils restent appris.
+    Object.keys(st.words).forEach(function (id) {
+      var w = WORDS.byId[id];
+      if (w && !Words.learned(w, st.lessonsDone, st.found)) st.found[id] = computeToday();
+    });
     SRS.split(st);
     save();
   }
@@ -218,6 +244,7 @@
     if (hash === '#/lecons') return viewLessons();
     if (hash.indexOf('#/lecon/') === 0) return viewLessonStatic(hash.slice(8));
     if (hash === '#/textes') return viewTexts();
+    if (hash.indexOf('#/defi/') === 0) return viewChallenge(hash.slice(7));
     if (hash.indexOf('#/texte/') === 0) return viewText(hash.slice(8));
     if (hash === '#/test-final') return viewFinalTest();
     if (hash === '#/mots') return viewWords();
@@ -235,7 +262,7 @@
   function crumbs(hash) {
     var nav = document.getElementById('nav');
     var up = /^#\/mot\//.test(hash) ? ['#/mots', 'Mes mots'] : /^#\/texte\//.test(hash) ? ['#/textes', 'Textes']
-      : /^#\/lecon\//.test(hash) ? ['#/lecons', 'Leçons'] : null;
+      : /^#\/(lecon|defi)\//.test(hash) ? ['#/lecons', 'Leçons'] : null;
     nav.innerHTML = '';
     nav.hidden = !st.onboarded || !/^#\/./.test(hash);
     add(nav, [h('a', { href: '#/' }, '‹ Accueil'), up ? h('a', { href: up[0] }, '‹ ' + up[1]) : null]);
@@ -257,7 +284,7 @@
           h('li', null, 'Avant chaque nouvelle leçon, un test rapide sur la précédente. À 80 % de réussite, la suivante s’ouvre ; sinon, vous reprenez vos erreurs et vous le repassez.'),
           h('li', null, 'Peu de choses nouvelles à la fois : environ 5 par leçon. Autant de leçons par jour que vous voulez.'),
           h('li', null, 'Une erreur revient, réponse cachée, jusqu’à ce qu’elle soit juste. Seule la première réponse compte pour vos progrès.'),
-          h('li', null, 'Après le premier dialogue, vous transformez des phrases connues, un seul mot à la fois.'),
+          h('li', null, 'Dans un dialogue, vous apprenez 5 mots, puis vous complétez les phrases : un seul mot manque, toujours un mot appris.'),
           h('li', null, 'Le progrès, c’est ce que vous savez dire ou écrire seul. Pas de points ni de séries.'))),
       h('h2', null, 'Clavier'),
       keyboardHelp(),
@@ -648,11 +675,12 @@
   /*
     Réponse tapée, vérifiée automatiquement.
     o : { spec, fr, who, audio, wordAudio (écouter le mot avant de répondre), dictation,
-          hints (élément dont on peut demander les indices), hintNote }
+          hints (élément dont on peut demander les indices), hintNote,
+          gap : { units, gaps } (phrase à trou : seuls les mots manquants sont à écrire) }
   */
   function typedCard(o, onAnswer, next) {
     var card = h('div', { class: 'card' });
-    var field = greekField(o.spec.kind === 'line');
+    var field = greekField(o.spec.kind === 'line' && !o.gap, o.gap && (gapSize(o.gap) > 1 ? 'Les mots manquants, dans l’ordre' : 'Le mot manquant'));
     var input = field.input;
     var out = h('div');
     var check = h('button', { class: 'primary block', type: 'button' }, 'Vérifier');
@@ -660,10 +688,11 @@
     function verify() {
       if (locked || !input.value.trim()) return;
       locked = true;
-      var r = Compare.check(input.value, o.spec);
+      var filled = o.gap && Words.checkGaps(o.gap.units, o.gap.gaps, input.value, o.spec);
+      var r = filled ? filled.r : Compare.check(input.value, o.spec);
       field.disable(); check.remove();
       if (hints) hints.close();
-      onAnswer(r.ok, { answer: input.value, matched: r.matched, hint: !!(hints && hints.used()) });
+      onAnswer(r.ok, { answer: filled ? filled.answer : input.value, matched: r.matched, hint: !!(hints && hints.used()), words: filled ? filled.words : null });
       if (!r.ok) say(o.audio);
       var nextBtn = h('button', { class: 'primary block', type: 'button', onclick: next }, 'Suivant');
       add(out, [feedbackBox(r, o.spec.kind ? o.spec : null, o.audio), r.ok ? null : h('p', { class: 'muted small-text' }, 'Ce point reviendra, réponse cachée.'), nextBtn]);
@@ -676,14 +705,42 @@
     add(card, [
       o.who ? h('div', { class: 'speaker' }, o.who) : null,
       o.fr ? h('p', { class: 'prompt' }, o.fr) : null,
+      o.gap ? gapLine(o.gap) : null,
       o.dictation ? playBtn(o.audio, '▶ Écouter') : null,
       o.wordAudio ? playBtn(o.audio, '▶ Écouter le mot', { mini: true }) : null,
       field.wrap, check, out]);
-    var hints = o.hints ? hintBox(Hints.list(o.hints), o.hints.kind === 'word', o.hintNote, input) : null;
+    var hints = o.gap ? hintBox(gapHints(o.gap), true, o.hintNote, input)
+      : o.hints ? hintBox(Hints.list(o.hints), o.hints.kind === 'word', o.hintNote, input) : null;
     if (hints) input.after(hints.box);
     if (o.dictation) say(o.audio);
     focusSoon(input);
     return card;
+  }
+
+  // La phrase grecque avec ses trous.
+  function gapLine(g) {
+    return h('p', { class: 'gr gap-line' }, g.units.map(function (u, i) {
+      return [i ? ' ' : null, h('span', { class: 'nobr' }, u.before,
+        g.gaps.indexOf(i) === -1 ? u.word : u.word.split(' ').map(function (w, n) {   // un blanc par mot (« με λένε »)
+          return [n ? ' ' : null, h('span', { class: 'gap', role: 'img', 'aria-label': 'mot manquant' })];
+        }), u.after)];
+    }));
+  }
+  function gapSize(g) { return g.gaps.reduce(function (n, i) { return n + g.units[i].word.split(' ').length; }, 0); }
+
+  // Indices d'une phrase à trou : ceux de chaque mot manquant, l'un après l'autre.
+  function gapSpec(u) {
+    var w = WORDS.byId[u.id];
+    return Compare.basic(u.word) === Compare.basic(w.say) ? wordSpec(w) : { kind: 'word', el: u.word.toLowerCase() };
+  }
+  function gapHints(g) {
+    return [].concat.apply([], g.gaps.map(function (i) { return Hints.list(gapSpec(g.units[i])); }));
+  }
+
+  // Réplique à retrouver : un mot manque ; deux quand elle a été réussie plusieurs fois (intervalle de 21 jours atteint).
+  function gapOf(spec, key) {
+    var it = key && st.items[key], n = it && it.stage >= 3 ? 2 : 1;
+    return { units: spec.units, gaps: spec.gaps.slice(0, n).sort(function (a, b) { return a - b; }) };
   }
 
   // Bouton « Indice » : chaque toucher aide un peu plus. keep : garder les indices précédents à l'écran.
@@ -743,22 +800,27 @@
   // Rappel de mémoire : le défi (dire ou écrire) vient de la clé, on ne choisit pas.
   function recallCard(key, onAnswer, next, hintNote) {
     var spec = SPEC[SRS.base(key)], says = SRS.isSay(key), card;
+    var gap = spec.kind === 'line' ? gapOf(spec, key) : null;
     if (says) {
-      var hints = hintBox(Hints.first(spec), true, hintNote);
+      var hints = hintBox(gap ? [].concat.apply([], gap.gaps.map(function (i) { return Hints.first(gapSpec(gap.units[i])); })) : Hints.first(spec), true, hintNote);
       var line = spec.kind === 'line' ? sayLine(spec.audio, spec.id, 'answer') : null;
       card = selfCard({
         prompt: [spec.who ? h('div', { class: 'speaker' }, spec.who) : null,
                  h('p', { class: 'prompt' }, spec.fr),
-                 h('p', { class: 'muted' }, 'Dites-le à voix haute, puis écoutez.')],
+                 gap ? gapLine(gap) : null,
+                 h('p', { class: 'muted' }, !gap ? 'Dites-le à voix haute, puis écoutez.' : 'Dites la phrase entière à voix haute, avec ' + (gapSize(gap) > 1 ? 'les mots manquants.' : 'le mot manquant.'))],
         revealLabel: '▶ Écouter et voir la réponse',
         reveal: function () { return [h('div', { class: 'label' }, 'Réponse'), line ? line.nodes : h('div', { class: 'answer' }, spec.audio)]; },
         audio: spec.audio,
         question: 'Aviez-vous dit la même chose ?',
         hints: hints
-      }, function (ok) { onAnswer(ok, { hint: hints.used(), wrong: line ? line.ids() : [] }); }, next);
+      }, function (ok) {
+        onAnswer(ok, { hint: hints.used(), wrong: line ? line.ids() : [],
+                       words: gap ? gap.gaps.map(function (i) { return { id: gap.units[i].id, ok: ok }; }) : null });
+      }, next);
     } else {
       card = typedCard({ spec: spec, fr: spec.fr, who: spec.who, audio: spec.audio, wordAudio: spec.kind === 'word',
-                         hints: spec, hintNote: hintNote }, onAnswer, next);
+                         hints: spec, hintNote: hintNote, gap: gap }, onAnswer, next);
     }
     card.insertBefore(h('div', { class: 'mode ' + (says ? 'say' : 'write') }, says ? 'Dire' : 'Écrire'), card.firstChild);
     return card;
@@ -830,6 +892,15 @@
   */
   function track(spec, ok, detail) {
     var tokens, typed = !!detail && detail.answer !== undefined, hint = !!detail && detail.hint, wrong = detail && detail.wrong || [];
+    if (detail && detail.words) {
+      // Phrase à trou : seuls les mots manquants comptent. À voix haute et ratée avec deux trous, ou avec d'autres mots touchés :
+      // on ne sait pas lequel manquait.
+      var sure = typed || ok || (detail.words.length === 1 && !wrong.length), got = {};
+      if (sure) detail.words.forEach(function (x) { got[x.id] = x.ok; });
+      wrong.forEach(function (id) { got[id] = false; });
+      Object.keys(got).forEach(function (id) { countWord(id, got[id], typed ? (hint ? 'h' : 'e') : (hint ? 'i' : 'o')); });
+      return save();
+    }
     if (typed) tokens = Compare.wordResults(detail.answer, detail.matched);
     else if (ok || wrong.length || spec.kind === 'word') {
       tokens = Compare.basic(spec.audio).split(' ').map(function (t) { return { k: t, ok: ok }; });
@@ -997,6 +1068,7 @@
 
   function phaseLesson() {
     var lesson = G.lessons[st.session.lessonId];
+    if (st.lessonsDone[lesson.id] && !st.lessonProgress) return setPhase('transform');
     if (!st.lessonProgress || st.lessonProgress.id !== lesson.id) {
       st.lessonProgress = { id: lesson.id, step: 0, ex: null };
       save();
@@ -1034,7 +1106,14 @@
     return t ? { fr: md(t.fr), text: Compare.reference(t), spec: transformSpec(t) } : null;
   }
 
-  function transformsToday() { return SRS.pickTransforms(TRANS, st.items, st.transforms, today, 3); }
+  function transformsToday() { return SRS.pickTransforms(TRANS, canTransform, st.transforms, today, 3); }
+
+  // Le nouveau mot est appris, et sa dernière réponse écrite était juste, sans indice.
+  function canTransform(t) {
+    if (t.gap === null || !st.lessonsDone[t.lesson]) return false;
+    var id = t.units[t.gap].id, rec = Words.half(st.words[id], 'e'), last = rec && rec.h[rec.h.length - 1];
+    return Words.learned(WORDS.byId[id], st.lessonsDone, st.found) && !!last && last.ok && last.m === 'e';
+  }
 
   // Phrases préparées et corrigées dans le contenu. Elles n'entrent pas dans les révisions
   // et ne comptent ni dans les 80 % ni dans les progrès.
@@ -1043,18 +1122,18 @@
     TRANS.forEach(function (t) { byId[t.id] = t; });
     if (!st.session.transform) { st.session.transform = Rounds.create(transformsToday()); save(); }
     var s = st.session.transform;
-    s.queue = s.queue.filter(function (id) { return byId[id]; });
+    s.queue = s.queue.filter(function (id) { return byId[id] && byId[id].gap !== null; });
     if (!s.items.length) return setPhase('fin');
     runExercise({
       get: function () { return st.session.transform; },
       set: function (n) { st.session.transform = n; save(); },
       head: function () {
         return [h('h1', null, 'Je transforme une phrase'),
-          h('p', { class: 'muted small-text' }, 'Une phrase que vous connaissez, avec un seul mot changé (en gras). Écrivez-la en grec, de mémoire.')];
+          h('p', { class: 'muted small-text' }, 'Une phrase que vous connaissez, avec un seul mot changé (en gras). Retrouvez ce mot en grec, de mémoire.')];
       },
       item: function (id, retry, onAnswer, next) {
         var t = byId[id], spec = transformSpec(t);
-        return typedCard({ spec: spec, fr: md(t.fr), audio: Compare.reference(t) }, onAnswer, next);
+        return typedCard({ spec: spec, fr: md(t.fr), audio: Compare.reference(t), gap: { units: t.units, gaps: [t.gap] } }, onAnswer, next);
       },
       onFirst: function (id, ok) {
         (st.transforms[id] = st.transforms[id] || []).push({ d: today, ok: ok });
@@ -1220,16 +1299,16 @@
   function lineText(x) { return Compare.reference(x); }
 
   function runDialogue(lesson, done) {
-    var names = ['Écouter', 'Comprendre', 'Répéter', 'Écrire', 'Écrire'];
+    var names = ['Écouter', 'Comprendre', 'Répéter', 'Cinq mots', 'Compléter'];
     var ids = lesson.lines.map(function (x) { return x.id; });
     var byId = {};
     lesson.lines.forEach(function (x) { byId[x.id] = x; });
 
     function head() {
-      var i = Math.min(st.lessonProgress.step, 3);
-      return [h('p', { class: 'muted small-text' }, 'Dialogue ' + lesson.number + ' · étape ' + (i + 1) + ' / 4'),
-              h('h1', null, names[i]), dots(4, i),
-              stepsBack(names.slice(0, Math.min(st.lessonProgress.step, 4)), stepPages)];
+      var i = Math.min(st.lessonProgress.step, 4);
+      return [h('p', { class: 'muted small-text' }, 'Dialogue ' + lesson.number + ' · étape ' + (i + 1) + ' / 5'),
+              h('h1', null, names[i]), dots(5, i),
+              stepsBack(names.slice(0, Math.min(st.lessonProgress.step, 5)), stepPages)];
     }
 
     function render() {
@@ -1237,7 +1316,8 @@
       if (step === 0) return listen();
       if (step === 1) return understand();
       if (step === 2) return repeat();
-      if (step === 3) return produce();
+      if (step === 3) return keep();
+      if (step === 4) return complete();
       return summary();
     }
 
@@ -1311,26 +1391,41 @@
       });
     }
 
-    function produce() {
-      var ex = lessonEx(ids);
+    // Les 5 mots à retenir : montrés un par un, puis écrits.
+    function keep() {
+      function start() {
+        exercise(lesson.keep, 'Écrivez chaque mot en grec. Vous pouvez l’écouter.', function (spec) {
+          return { spec: spec, fr: spec.fr, audio: spec.audio, wordAudio: true, hints: spec };
+        });
+      }
+      if (st.lessonProgress.ex) return start();
+      discover(lesson.keep, head, start, 'Répétez-le à voix haute. Vous l’écrirez juste après.');
+    }
+
+    // Le dialogue, avec un mot appris qui manque dans chaque réplique.
+    function complete() {
+      exercise(ids, 'Retrouvez le mot qui manque dans chaque réplique.', function (spec) {
+        return { spec: spec, fr: spec.fr, who: spec.who, audio: spec.audio, gap: gapOf(spec) };
+      });
+    }
+
+    function exercise(list, text, card) {
+      var ex = lessonEx(list);
       runExercise({
         get: ex.get, set: ex.set,
-        head: function () { return head().concat([h('p', { class: 'muted small-text' }, 'Écrivez chaque réplique en grec, de mémoire.')]); },
-        item: function (id, retry, onAnswer, next) {
-          var spec = SPEC[id];
-          return typedCard({ spec: spec, fr: spec.fr, who: spec.who, audio: spec.audio, hints: spec }, onAnswer, next);
-        },
+        head: function () { return head().concat([h('p', { class: 'muted small-text' }, text)]); },
+        item: function (id, retry, onAnswer, next) { return typedCard(card(SPEC[id]), onAnswer, next); },
         done: function () { nextStep(render); },
         stop: 'Arrêter ici et reprendre plus tard'
       });
     }
 
     function summary() {
-      learn(lesson, ids);
+      learn(lesson, lessonItems(lesson.id));
       mount(head(), h('div', { class: 'card' },
         unlockedLine(lesson),
-        h('p', null, 'Les ' + lesson.lines.length + ' répliques entrent dans vos révisions.'),
-        h('p', null, 'Demain, le test à froid vous demandera de retraduire le dialogue du français vers le grec.'),
+        h('p', null, 'Vos ' + lesson.keep.length + ' mots et les phrases à trou entrent dans vos révisions, à dire et à écrire.'),
+        h('p', null, 'Les autres mots du dialogue se découvrent peu à peu dans « M’entraîner ». Ils ne sont pas nécessaires pour la leçon suivante.'),
         h('button', { class: 'primary block', onclick: done }, 'Continuer')));
     }
 
@@ -1397,7 +1492,10 @@
     var l = G.lessons[id];
     if (!l || !st.lessonsDone[id]) return go('#/lecons');
     if (l.type === 'dialogue') {
-      return mount(h('h1', null, 'Dialogue ' + l.number), dialogueSideBySide(l));
+      return mount(h('h1', null, 'Dialogue ' + l.number), dialogueSideBySide(l),
+        h('h2', null, 'Défi facultatif'),
+        h('p', { class: 'muted small-text' }, 'Écrire les répliques entières, de mémoire. Pour le plaisir : rien n’en dépend.'),
+        h('a', { class: 'btn block', href: '#/defi/' + id }, 'Essayer'));
     }
     mount(
       h('h1', null, lessonTitle(l)),
@@ -1414,6 +1512,33 @@
       }))),
       h('h2', null, 'Écriture à la main'),
       md(l.handwriting, 'p'));
+  }
+
+  // Défi : traduire les répliques entières. Compte pour la maîtrise des mots, jamais pour les révisions.
+  function viewChallenge(id) {
+    var l = G.lessons[id];
+    if (!l || l.type !== 'dialogue' || !st.lessonsDone[id]) return go('#/lecons');
+    var ex = Rounds.create(l.lines.map(function (x) { return x.id; }));
+    function head() { return [h('h1', null, 'Défi : ' + shortTitle(l)), h('p', { class: 'muted small-text' }, 'Écrivez chaque réplique en grec, de mémoire.')]; }
+    runExercise({
+      get: function () { return ex; },
+      set: function (n) { ex = n; },
+      head: head,
+      item: function (key, retry, onAnswer, next) {
+        var spec = SPEC[key];
+        return typedCard({ spec: spec, fr: spec.fr, who: spec.who, audio: spec.audio, hints: spec }, onAnswer, next);
+      },
+      onFirst: function (key, ok, detail) { track(SPEC[key], ok, detail); },
+      done: function () {
+        var score = Rounds.firstScore(ex);
+        mount(head()[0], h('div', { class: 'card' },
+          h('p', { class: 'big-number' }, score.correct + ' / ' + score.tested),
+          h('p', { class: 'muted' }, 'justes du premier coup'),
+          answersButton(ex)),
+          h('a', { class: 'btn block', href: '#/lecon/' + id }, 'Retour au dialogue'));
+      },
+      stop: 'Arrêter le défi'
+    });
   }
 
   /* ---------- Textes : toucher les mots reconnus ---------- */
@@ -1856,7 +1981,7 @@
   }
 
   // Mots seulement lus dans une leçon : montrés et écoutés d'abord, demandés ensuite dans la série.
-  function discover(ids, head, then) {
+  function discover(ids, head, then, text) {
     var i = 0;
     function show() {
       if (i >= ids.length) return then();
@@ -1872,7 +1997,7 @@
           h('p', { class: 'prompt' }, w.fr),
           playBtn(w.say, '▶ Écouter', { mini: true }),
           w.note ? md(w.note, 'p') : null,
-          h('p', { class: 'muted small-text', style: 'margin-top:14px' }, 'Répétez-le à voix haute. Il vous sera demandé à la fin de cette série.'),
+          h('p', { class: 'muted small-text', style: 'margin-top:14px' }, text || 'Répétez-le à voix haute. Il vous sera demandé à la fin de cette série.'),
           btn),
         stopLink('Arrêter ici'));
       say(w.say);

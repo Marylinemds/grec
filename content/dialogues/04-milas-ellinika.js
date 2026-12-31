@@ -2,6 +2,7 @@
 GREC.addLesson({
   id: 'dlg-4',
   type: 'dialogue',
+  keep: ['kalispera', 'ligo', 'bravo', 'milao', 'ellinika'],
   number: 4,
   title: 'Μιλάς ελληνικά;',
   titleFr: 'Tu parles grec ?',

@@ -254,19 +254,17 @@
 
   /*
     « Je transforme une phrase » : quoi proposer aujourd'hui.
-    Seulement si la réplique de départ et le nouveau mot ont été retrouvés de mémoire
-    au dernier test à froid. Réussie du premier coup : terminée. Sinon elle revient un autre jour,
+    ready(t) : la leçon est faite et le nouveau mot est su (il vient d'être bien écrit). Réussie du premier coup : terminée. Sinon elle revient un autre jour,
     avant les nouvelles. Au plus « max » par jour.
   */
-  function pickTransforms(list, items, log, today, max) {
+  function pickTransforms(list, ready, log, today, max) {
     function tries(t) { return log[t.id] || []; }
     function on(t) { return tries(t).some(function (x) { return x.d === today; }); }
-    var ready = list.filter(function (t) {
-      return !on(t) && !tries(t).some(function (x) { return x.ok; }) &&
-        isProducible(items[t.from]) && isProducible(items[t.uses]);
+    var open = list.filter(function (t) {
+      return !on(t) && !tries(t).some(function (x) { return x.ok; }) && ready(t);
     });
-    var again = ready.filter(function (t) { return tries(t).length; });
-    var fresh = ready.filter(function (t) { return !tries(t).length; });
+    var again = open.filter(function (t) { return tries(t).length; });
+    var fresh = open.filter(function (t) { return !tries(t).length; });
     return again.concat(fresh).slice(0, Math.max(0, max - list.filter(on).length))
       .map(function (t) { return t.id; });
   }

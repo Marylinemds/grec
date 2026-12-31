@@ -2,6 +2,7 @@
 GREC.addLesson({
   id: 'dlg-7',
   type: 'dialogue',
+  keep: ['trapezi', 'vevaios', 'psari', 'krasi', 'logariasmos'],
   number: 7,
   title: 'Στην ταβέρνα',
   titleFr: 'À la taverne',
