@@ -108,84 +108,82 @@ function idsOf(lid) {
 }
 function learnt(st, lid, day) {
   idsOf(lid).forEach(function (id) { [id, S.sayKey(id)].forEach(function (k) { if (!st.items[k]) st.items[k] = S.newItem(day); }); });
-  st.lessonsDone[lid] = day; st.quiz = null;
+  st.lessonsDone[lid] = day;
 }
-function fresh() { return { items: {}, lessonsDone: {}, days: {}, quiz: null, lessonProgress: null }; }
-function up(st, day) { return S.nextUp(st, G.course, idsOf, day); }
-function reviewAll(st, day, wrong) {
-  var d = st.days[day] = { tested: 0, correct: 0 };
-  S.dueIds(st.items, day).forEach(function (id, i) {
-    var ok = i >= wrong; st.items[id] = S.review(st.items[id], ok, day); d.tested++; if (ok) d.correct++;
-  });
-}
+function fresh() { return { items: {}, lessonsDone: {}, days: {}, errors: {}, quiz: null, lessonProgress: null }; }
+function up(st, day, now) { return S.nextUp(st, G.course, day, now); }
 
 test('premier jour : alphabet 1 s’ouvre sans test', function () {
   var u = up(fresh(), D1);
   assert.strictEqual(u.mode + ' ' + u.lesson, 'lesson alpha-1');
 });
-test('après une leçon : test rapide, le jour même ou plus tard', function () {
-  var st = fresh(); learnt(st, 'alpha-1', D1);
-  [D1, '2027-03-01'].forEach(function (d) { assert.deepStrictEqual(up(st, d), { mode: 'quiz', lesson: 'alpha-2', last: 'alpha-1' }); });
-});
-test('test rapide réussi → leçon suivante, et seulement pour cette leçon-là', function () {
-  var st = fresh(); learnt(st, 'alpha-1', D1);
-  st.quiz = { after: 'alpha-1', passed: false };
-  assert.strictEqual(up(st, D1).mode, 'quiz');
-  st.quiz.passed = true;
-  assert.strictEqual(up(st, D1).mode, 'lesson');
-  assert.strictEqual(up(st, D2).mode, 'lesson');
-  st.lessonsDone['alpha-2'] = D1;   // le même test réussi n'ouvre pas la suivante
-  assert.strictEqual(up(st, D1).mode, 'quiz');
-});
-test('tout le parcours le même jour : aucune limite, un test rapide avant chacune', function () {
-  var st = fresh(), modes = [];
+test('tout le parcours le même jour, avec des erreurs : jamais de test rapide entre deux leçons', function () {
+  var st = fresh(); st.errors = { atomo: '2026-12-01' };
   G.course.forEach(function (lid) {
-    var u = up(st, D1); modes.push(u.mode);
-    if (u.mode === 'quiz') { st.quiz = { after: u.last, passed: true }; u = up(st, D1); }
-    assert.strictEqual(u.mode + ' ' + u.lesson, 'lesson ' + lid);
+    assert.strictEqual(up(st, D1).mode + ' ' + up(st, D1).lesson, 'lesson ' + lid);
     learnt(st, lid, D1);
+    idsOf(lid).forEach(function (id) { S.mark(st.errors, id, false, false, D1); });
   });
-  assert.strictEqual(modes.join(), G.course.map(function (_, i) { return i ? 'quiz' : 'lesson'; }).join());
   assert.strictEqual(up(st, D1).mode, 'finished');
 });
-test('leçon déjà commencée : elle reste ouverte', function () {
+// Alphabet 1 appris, révisé sans faute le lendemain, puis une erreur à l'entraînement ce jour-là.
+function withError() {
   var st = fresh(); learnt(st, 'alpha-1', D1);
-  st.lessonProgress = { id: 'alpha-2', step: 1, ex: null };
+  Object.keys(st.items).forEach(function (k) { st.items[k].due = '2027-06-01'; });
+  S.mark(st.errors, 'atomo', false, false, D1);
+  return st;
+}
+test('première leçon d’un autre jour : test rapide s’il reste une erreur, une seule fois', function () {
+  var st = withError();
+  assert.strictEqual(up(st, D2).mode, 'quiz');
+  st.quiz = { day: D2, done: false };
+  assert.strictEqual(up(st, D2).mode, 'quiz', 'commencé : on le finit');
+  st.quiz.done = true;
+  assert.strictEqual(up(st, D2).mode, 'lesson', 'fait : même si une erreur reste');
+  assert.strictEqual(up(st, '2027-05-01').mode, 'quiz', 'un autre jour : de nouveau');
+});
+test('aucune erreur : pas de test rapide', function () {
+  var st = withError(); S.mark(st.errors, 'atomo', true, false, D2);
   assert.strictEqual(up(st, D2).mode, 'lesson');
 });
-test('révisions du jour contenant toute la dernière leçon : 80 % ouvrent, moins demandent le test rapide', function () {
-  var st = fresh(); learnt(st, 'alpha-1', D1); reviewAll(st, D2, 1);
+test('leçon commencée, ou leçon finie juste avant minuit : pas de test rapide', function () {
+  var st = withError(), T = 1800000000000;
+  st.lastLesson = T - 3600000;
+  assert.strictEqual(up(st, D2, T).mode, 'lesson');
+  st.lastLesson = null; st.lessonProgress = { id: 'alpha-2', step: 1, ex: null };
   assert.strictEqual(up(st, D2).mode, 'lesson');
-  st = fresh(); learnt(st, 'alpha-1', D1); reviewAll(st, D2, 2);
-  assert.strictEqual(up(st, D2).mode, 'quiz');
 });
-test('révisions à 100 % sans toute la dernière leçon : test rapide', function () {
-  var st = fresh(); learnt(st, 'alpha-1', D1); learnt(st, 'alpha-2', D2); reviewAll(st, D2, 0);
-  assert.deepStrictEqual(st.days[D2], { tested: 5, correct: 5 });
-  assert.strictEqual(up(st, D2).mode, 'quiz');
-});
-test('contenu : toute la dernière leçon, puis les ratés et les moins connus, 10 au plus', function () {
-  var st = fresh(); learnt(st, 'alpha-1', D1);
-  assert.strictEqual(S.quizItems(idsOf('alpha-1'), st.items, [], Math.random).map(S.base).sort().join(), idsOf('alpha-1').sort().join());
+test('contenu : seulement des erreurs d’un autre jour, sous la même forme, 10 au plus', function () {
+  var st = withError();
   ['alpha-2', 'alpha-3', 'alpha-4'].forEach(function (l) { learnt(st, l, D1); });
-  idsOf('alpha-1').concat(idsOf('alpha-2')).forEach(function (id) { st.items[id].stage = st.items[S.sayKey(id)].stage = 2; });
-  st.items.atomo.history = [{ d: D1, ok: false }];
-  for (var k = 0; k < 50; k++) {
-    var keys = S.quizItems(idsOf('alpha-4'), st.items, ['ora'], Math.random), q = keys.map(S.base);
-    assert.ok(keys.indexOf('ora') !== -1, 'raté à l’écrit : redemandé à l’écrit');
-    assert.strictEqual(keys.filter(S.isSay).length, 5);
-    assert.ok(keys.slice(0, 5).every(S.isSay), 'dire d’abord');
-    assert.strictEqual(q.length, 10); assert.strictEqual(new Set(q).size, 10);
-    idsOf('alpha-4').concat(['ora', 'atomo']).forEach(function (id) { assert.ok(q.indexOf(id) !== -1, id); });
-    assert.strictEqual(q.filter(function (id) { return idsOf('alpha-3').indexOf(id) !== -1; }).length, 3);
-  }
+  Object.keys(st.items).forEach(function (k) { st.items[k].due = '2027-06-01'; });
+  st.errors = { atomo: D1, 'ora:dire': D1, nota: D2, inconnu: D1 };
+  assert.strictEqual(S.quizItems(st, D2).join(), 'ora:dire,atomo');
+  st.errors['atomo:dire'] = D1;
+  assert.strictEqual(S.quizItems(st, D2).join(), 'atomo:dire,ora:dire', 'dire et écrire jamais le même jour');
+  Object.keys(st.items).forEach(function (k) { st.errors[k] = D1; });
+  var q = S.quizItems(st, D2);
+  assert.strictEqual(q.length, 10);
+  assert.strictEqual(new Set(q.map(S.base)).size, 10);
 });
-test('le test rapide ne touche ni au calendrier ni à « acquis »', function () {
-  var st = fresh(); learnt(st, 'alpha-1', D1); learnt(st, 'alpha-2', D1);
-  var before = JSON.stringify(st);
-  S.quizItems(idsOf('alpha-2'), st.items, [], Math.random); up(st, D1);
+test('contenu : rien de ce que les révisions du jour demandent', function () {
+  var st = withError();
+  st.items.atomo.due = D2;
+  assert.strictEqual(S.quizItems(st, D2).length, 0, 'à revoir aujourd’hui');
+  st.items.atomo = S.review(st.items.atomo, false, D2);
+  assert.strictEqual(S.quizItems(st, D2).length, 0, 'déjà revu aujourd’hui');
+});
+test('erreurs : une réponse juste avec un indice ne suffit pas à en retirer une', function () {
+  var e = {};
+  S.mark(e, 'a', true, true, D1); assert.deepStrictEqual(e, {});
+  S.mark(e, 'a', false, false, D1); S.mark(e, 'a', true, true, D2); assert.deepStrictEqual(e, { a: D1 });
+  S.mark(e, 'a', true, false, D2); assert.deepStrictEqual(e, {});
+  assert.deepStrictEqual(S.pastErrors({ a: { history: [{ d: D1, ok: true }, { d: D2, ok: false }] }, b: { history: [{ d: D1, ok: false }, { d: D2, ok: true }] }, c: { history: [] } }), { a: D2 });
+});
+test('le test rapide ne touche pas au calendrier', function () {
+  var st = withError(), before = JSON.stringify(st);
+  S.quizItems(st, D2); up(st, D2);
   assert.strictEqual(JSON.stringify(st), before);
-  assert.strictEqual(S.dueIds(st.items, D2).length, 10);
 });
 test('nombre de leçons faites dans la journée', function () {
   assert.strictEqual(S.lessonsOn({ a: D1, b: D2, c: D2 }, D2), 2);
@@ -1005,16 +1003,6 @@ test('ancienne progression : deux calendriers au même niveau, séance en cours 
   assert.ok(!S.split(st));
   assert.strictEqual(JSON.stringify(st), after);
 });
-test('test rapide : un élément déjà vu aujourd’hui garde la forme du jour', function () {
-  var st = fresh(); learnt(st, 'alpha-1', D1);
-  st.items.atomo = S.review(st.items.atomo, true, D2);
-  st.items['nota:dire'] = S.review(st.items['nota:dire'], true, D2);
-  for (var k = 0; k < 30; k++) {
-    var q = S.quizItems(idsOf('alpha-1'), st.items, [], Math.random, D2);
-    assert.ok(q.indexOf('atomo') !== -1 && q.indexOf('nota:dire') !== -1);
-  }
-});
-
 console.log('\nTextes');console.log('\nTextes');
 
 function read(t) { return W.readText(WX, t.el, G.nearForms, G.names.concat(G.textNames)); }

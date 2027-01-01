@@ -71,7 +71,7 @@ The other words of the dialogue are discovered in « Dire » and « Écrire », 
 
 ## Saying and writing
 
-Every word and line has two separate challenges, each with its own review schedule: « Dire » (key `id:dire`, judged by the learner) and « Écrire » (key `id`, checked by the app). The app decides which one comes; there is no choice. The two challenges of one item never come on the same day: the more overdue one goes first, « Dire » if tied, and the other waits one day. In a session, everything to say comes first, then everything to write. The quick test is half and half.
+Every word and line has two separate challenges, each with its own review schedule: « Dire » (key `id:dire`, judged by the learner) and « Écrire » (key `id`, checked by the app). The app decides which one comes; there is no choice. The two challenges of one item never come on the same day: the more overdue one goes first, « Dire » if tied, and the other waits one day. In a session, everything to say comes first, then everything to write. An error comes back in the quick test in the form that was missed.
 
 Older saves had one schedule per item: both challenges start from that level (`SRS.split`, `Words.split`), and a copy of the old save stays on the device under `grec-progression-v1-avant-dire-ecrire`.
 
@@ -90,6 +90,12 @@ Every first answer in the cold test, the quick test and the final dictation coun
 A word that was only read in a lesson is shown first (« Découvrir »: meaning, sound, audio), 3 at most per series, and asked at the end of that series (`found` in the save). θα, σε and the articles cannot be guessed alone: they only count inside sentences.
 
 A word has two halves, « Dire » and « Écrire ». A half is mastered with 3 right answers in a row, on at least 2 different days, without a hint. The word is mastered when both halves are. Cold tests from before the collection show in both halves but do not count towards mastery, because the app does not know whether they were said or written.
+
+## Quick test
+
+At most once a day, before the first lesson of the day and after the cold test; never between lessons done in a row (`SRS.nextUp`). It asks only for errors made on earlier days, 10 at most (`SRS.quizItems`). No error, no test. `errors` in the save holds them: a wrong first answer enters it (lesson, cold test, quick test, training), a right one without a hint leaves it. Errors the day's reviews already ask for are left out.
+
+At 80 % the next lesson opens at once, and correcting the rest is optional. Below, the errors are corrected until right, then the lesson opens: the test is not taken again. It never changes the review schedule.
 
 ## When the cold test comes
 
@@ -129,7 +135,7 @@ To test the schedule, add `?jour=2027-01-15` before the `#` in the address (for 
 node tests/run.js
 ```
 
-These cover the review schedule (1, 3, 7, 21, 60 days; a miss comes back the next day), the 80 % rule, the quick test before each new lesson (no daily limit, never changes the schedule), the "green after two successes 7 days apart" rule, answer checking, variants and common mistakes, the strict dictation, and the course content: 24 letters, 5 kept words per lesson, final-test reading words that never appear in the lessons, dictation words that were all learned, sentences to transform (one word changed, only learned words), sentences with missing words (5 words per dialogue, never an unlearned word), « Mes mots » (every dialogue word is there, training never asks for an unseen form, accuracy word by word, mastery), and audio for every word and line.
+These cover the review schedule (1, 3, 7, 21, 60 days; a miss comes back the next day), the 80 % rule, the quick test (once a day at most, only errors, never changes the schedule), the "green after two successes 7 days apart" rule, answer checking, variants and common mistakes, the strict dictation, and the course content: 24 letters, 5 kept words per lesson, final-test reading words that never appear in the lessons, dictation words that were all learned, sentences to transform (one word changed, only learned words), sentences with missing words (5 words per dialogue, never an unlearned word), « Mes mots » (every dialogue word is there, training never asks for an unseen form, accuracy word by word, mastery), and audio for every word and line.
 
 ## Putting it on your phone (GitHub Pages)
 

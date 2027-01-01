@@ -18,7 +18,8 @@
       hard: {},           // mots mal prononcés, à travailler : forme → suivi (voir words.js)
       texts: {},          // textes lus : id → { d, found, of }, dernière lecture
       settings: { voiceURI: null, rate: 0.85 },
-      quiz: null,         // test rapide après une leçon : { after, passed, ex, missed }
+      errors: null,       // erreurs à reprendre au test rapide : clé → date (voir srs.js) ; null tant que rien n'a été repris
+      quiz: null,         // dernier test rapide : { day, done, fix, ex }
       lastLesson: null,     // heure (ms) de la dernière leçon finie
       session: null,        // séance du jour en cours (pour reprendre)
       lessonProgress: null  // leçon commencée et pas finie (pour reprendre)

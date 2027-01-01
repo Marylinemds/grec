@@ -136,26 +136,6 @@
     return null;
   }
 
-  // Dernière leçon finie (la plus récente ; le même jour, la plus avancée du parcours), ou null.
-  function lastLesson(course, lessonsDone) {
-    return course.reduce(function (best, id) {
-      if (!lessonsDone[id]) return best;
-      return best === null || lessonsDone[id] >= lessonsDone[best] ? id : best;
-    }, null);
-  }
-
-  // Les révisions du jour contenaient toute la leçon, avec au moins 80 % de réussite.
-  function reviewsCover(state, ids, today) {
-    var day = (state.days || {})[today];
-    if (!day || !ids.length || !decision(day.tested, day.correct).newAllowed) return false;
-    return ids.every(function (id) {
-      return [id, sayKey(id)].some(function (k) {
-        var last = (state.items || {})[k] && lastReview(state.items[k]);
-        return !!last && last.d === today;
-      });
-    });
-  }
-
   /*
     Ancienne progression (un seul calendrier par élément) : les deux défis partent du même niveau.
     Une séance ou un test rapide en cours continue : ce qui n'a pas encore été demandé est réparti.
@@ -181,63 +161,64 @@
 
   /*
     Ce qui vient après les révisions du jour. Aucune limite de leçons par jour.
-      'lesson'   → la leçon « lesson » est ouverte : première du parcours, déjà commencée,
-                   test rapide réussi, ou révisions du jour contenant toute la dernière leçon (80 %) ;
-      'quiz'     → d'abord le test rapide sur « last », la dernière leçon finie ;
+      'lesson'   → la leçon « lesson » est ouverte ;
+      'quiz'     → d'abord le test rapide : une fois par jour au plus, avant la première leçon du jour,
+                   et seulement s'il reste des erreurs à reprendre (quizItems) ;
       'finished' → plus de leçon disponible.
-    lessonIds(id) : éléments de révision d'une leçon.
+    now : voir reviewFirst.
   */
-  function nextUp(state, course, lessonIds, today) {
-    var done = state.lessonsDone || {};
-    var next = nextLesson(course, done), last = lastLesson(course, done);
-    if (!next) return { mode: 'finished', lesson: null, last: last };
-    var open = !last ||
-      !!(state.lessonProgress && state.lessonProgress.id === next) ||
-      !!(state.quiz && state.quiz.after === last && state.quiz.passed) ||
-      reviewsCover(state, lessonIds(last), today);
-    return { mode: open ? 'lesson' : 'quiz', lesson: next, last: last };
+  function nextUp(state, course, today, now) {
+    var next = nextLesson(course, state.lessonsDone || {});
+    if (!next) return { mode: 'finished', lesson: null };
+    var q = state.quiz && state.quiz.day === today ? state.quiz : null;
+    var quiz = reviewFirst(state, next, today, now) && (q ? !q.done : quizItems(state, today).length > 0);
+    return { mode: quiz ? 'quiz' : 'lesson', lesson: next };
+  }
+
+  /*
+    Les erreurs : { clé : date }. Une première réponse fausse y entre (leçon, test à froid, test rapide, entraînement) ;
+    une réponse juste sans indice l'en retire. Modifie « errors ».
+  */
+  function mark(errors, key, ok, hint, today) {
+    if (!ok) errors[key] = today;
+    else if (!hint) delete errors[key];
+  }
+
+  // Sauvegarde d'avant la liste d'erreurs : ce dont la dernière révision était fausse.
+  function pastErrors(items) {
+    var out = {};
+    Object.keys(items).forEach(function (key) {
+      var last = lastReview(items[key]);
+      if (last && !last.ok) out[key] = last.d;
+    });
+    return out;
   }
 
   var QUIZ_SIZE = 10;
 
   /*
-    Éléments du test rapide, dans le désordre : toute la dernière leçon, complétée jusqu'à 10
-    par des éléments plus anciens. D'abord ceux qui ont été ratés (au test rapide précédent
-    ou à la dernière révision), puis les moins avancés dans le calendrier.
-    Une moitié est à dire, l'autre à écrire. Un défi raté revient sous la même forme, et un élément
-    déjà vu aujourd'hui garde la forme du jour.
-    Le test rapide ne modifie jamais les éléments : le calendrier et « acquis » l'ignorent.
+    Éléments du test rapide : uniquement des erreurs d'un autre jour, les plus anciennes d'abord, 10 au plus.
+    Sans celles que les révisions du jour demandent, et jamais dire et écrire le même jour pour un même élément.
+    Une erreur revient sous la même forme. Le test rapide ne modifie jamais les éléments : le calendrier et « acquis » l'ignorent.
   */
-  function quizItems(ids, items, missed, random, today) {
-    function halves(id) { return [sayKey(id), id]; }
-    function wasMissed(k) { return missed.indexOf(k) !== -1; }
-    function weight(id) {
-      return Math.min.apply(null, halves(id).filter(function (k) { return items[k]; }).map(function (k) {
-        var last = lastReview(items[k]);
-        return wasMissed(k) || (last && (!last.ok || last.h)) ? -1 : items[k].stage;
-      }));
-    }
-    function shuffled(list) {
-      return list.map(function (id) { return { id: id, r: random() }; })
-        .sort(function (a, b) { return a.r - b.r; }).map(function (x) { return x.id; });
-    }
-    var older = shuffled(Object.keys(items).filter(function (id) { return !isSay(id) && ids.indexOf(id) === -1; }))
-      .sort(function (a, b) { return weight(a) - weight(b); });
-    var says = 0, writes = 0, free = [], out = [];
-    function put(key) { if (isSay(key)) says++; else writes++; out.push(key); }
-    shuffled(ids.concat(older.slice(0, Math.max(0, QUIZ_SIZE - ids.length)))).forEach(function (id) {
-      var forced = halves(id).filter(wasMissed)[0] || halves(id).filter(function (k) {
+  function quizItems(state, today) {
+    var items = state.items || {}, errors = state.errors || {}, seen = {};
+    return Object.keys(errors).filter(function (key) {
+      var other = isSay(key) ? base(key) : sayKey(key);
+      return items[key] && errors[key] < today && ![key, other].some(function (k) {
         var last = items[k] && lastReview(items[k]);
-        return last && last.d === today;
-      })[0];
-      if (forced) put(forced); else free.push(id);
-    });
-    free.forEach(function (id) { put(says <= writes ? sayKey(id) : id); });
-    return out.sort(sayFirst);
+        return items[k] && (isDue(items[k], today) || (last && last.d === today));
+      });
+    }).sort(function (a, b) {
+      return errors[a] !== errors[b] ? (errors[a] < errors[b] ? -1 : 1) : sayFirst(a, b) || (a < b ? -1 : 1);
+    }).filter(function (key) {
+      if (seen[base(key)]) return false;
+      return (seen[base(key)] = true);
+    }).slice(0, QUIZ_SIZE).sort(sayFirst);
   }
 
   /*
-    Le test à froid passe-t-il avant la leçon « next » ? Oui avant la première leçon du jour. Non pendant une leçon,
+    Un test (à froid, puis rapide) passe-t-il avant la leçon « next » ? Oui avant la première leçon du jour. Non pendant une leçon,
     ni entre deux leçons à la suite : une leçon finie aujourd'hui, ou il y a moins de 3 h (même si minuit est passé).
     now : heure en ms, ou null pour l'ignorer.
   */
@@ -275,7 +256,7 @@
     INTERVALS: INTERVALS, localDate: localDate, addDays: addDays, daysBetween: daysBetween,
     newItem: newItem, review: review, isDue: isDue, dueIds: dueIds, decision: decision,
     isSolid: isSolid, isProducible: isProducible, canDoStatus: canDoStatus,
-    nextLesson: nextLesson, lastLesson: lastLesson, nextUp: nextUp, quizItems: quizItems, lessonsOn: lessonsOn, pickTransforms: pickTransforms
+    nextLesson: nextLesson, nextUp: nextUp, mark: mark, pastErrors: pastErrors, quizItems: quizItems, lessonsOn: lessonsOn, pickTransforms: pickTransforms
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SRS = api;

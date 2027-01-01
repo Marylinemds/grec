@@ -16,7 +16,7 @@ Nothing is coded yet. This document has three parts: **1. Plan**, **2. Screens**
 - **Tests**: the review schedule, the 80% rule, answer checking and the "green" rule are pure functions in `js/srs.js` / `js/compare.js`, with automated tests (`tests/`) run with Node, plus a `tests/test.html` page as a fallback.
 
 ### Order of learning
-1. Alphabet lessons 1 → 6, as many per day as wanted (quick test between them).
+1. Alphabet lessons 1 → 6, as many per day as wanted.
 2. Final reading test (can be taken any time after lesson 6; can be retaken).
 3. Dialogue 1 « Στο καφενείο ».
 4. After that, sessions are review only (+ « Je transforme une phrase » while some are left), until you add lessons.
@@ -25,10 +25,9 @@ Nothing is coded yet. This document has three parts: **1. Plan**, **2. Screens**
 1. **Test à froid** – every item due today (oldest first), no hints. For each item: French (+ audio for single words) → you produce the Greek **from memory**:
    - *typed* (default): checked automatically (see rules below), or
    - *spoken* (« Je réponds à voix haute »): you say it, then play the audio and the Greek appears; you judge yourself: « Juste » / « Raté ».
-2. **Quick test** (no daily limit on lessons) – before each new lesson: all the items of the last lesson plus weaker older ones, 10 at most, from memory, in random order.
+2. **Quick test** – once a day at most, before the first lesson of the day, never between lessons: only errors made on earlier days, 10 at most, from memory. No error, no test.
    - ≥ 80% on the first try → the next lesson opens at once.
-   - < 80% → mistakes are corrected, then the test can be retaken immediately.
-   - Skipped when today's reviews already contained the whole last lesson with ≥ 80%.
+   - < 80% → mistakes are corrected until right, then the lesson opens. The test is not taken again.
    - It never changes the review schedule, Progrès or the « 7 days apart » rule.
    - From the 3rd lesson of the day, one discreet line shows how many reviews are planned tomorrow.
 3. **New lesson** (if allowed) – alphabet lesson or dialogue (detailed in Screens).
