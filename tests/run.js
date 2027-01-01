@@ -721,21 +721,21 @@ test('deux cartes rapides n’ont jamais la même question', function () {
   var q = WX.list.filter(function (w) { return w.quick && w.learn; }).map(function (w) { return w.ask; });
   assert.strictEqual(new Set(q).size, q.length);
 });
-test('débloqués : seulement les leçons faites ; un mot seulement lu est découvert avant d’être demandé', function () {
+test('débloqués : seulement les leçons faites ; un mot seulement lu n’est jamais demandé, sauf si on l’ajoute', function () {
   var done = { 'alpha-1': '2027-01-01' };
   var open = WX.list.filter(function (w) { return W.unlocked(w, done); });
   assert.strictEqual(open.length, G.lessons['alpha-1'].words.length);
+  var read = open.filter(function (w) { return w.learn !== 'alpha-1'; }).map(function (w) { return w.id; });
+  assert.strictEqual(read.length, 3);
   var s = series({}, { done: done });
-  assert.strictEqual(s.ids.slice().sort().join(), 'atomo,kano,kati,komma,meta,moketa,nota,tokio');
-  assert.strictEqual(s.fresh.length, 3);
-  assert.deepStrictEqual(s.ids.slice(-3), s.fresh, 'découverts d’abord, demandés à la fin');
-  var found = {}; s.fresh.forEach(function (id) { found[id] = '2027-01-02'; });
-  assert.strictEqual(series({}, { done: done, found: found }).fresh.length, 0);
+  assert.strictEqual(s.length, 5);
+  read.forEach(function (id) { assert.ok(s.indexOf(id) === -1, id); });
+  assert.deepStrictEqual(series({}, { done: done, found: { kano: '2027-01-02' } }).sort(), s.concat('kano').sort());
   assert.strictEqual(W.status(WX.byId.kano, null, done, { kano: '2027-01-02' }), 'learning');
   assert.strictEqual(W.status(WX.byId.kalimera, null, done, { kalimera: '2027-01-02' }), 'locked');
   assert.strictEqual(W.status(WX.byId.kano, null, done), 'read');
   assert.strictEqual(W.status(WX.byId.kalimera, null, done), 'locked');
-  assert.deepStrictEqual(series({}, { done: {} }).ids, []);
+  assert.deepStrictEqual(series({}, { done: {} }), []);
 });
 test('phrase ratée : seul le mot manquant est compté faux', function () {
   var r = C.wordResults('Το Παρίσι είναι μεγαλο! αρέσει;', 'Το Παρίσι είναι μεγάλο! Σου αρέσει;');
@@ -808,41 +808,40 @@ test('ancien suivi : chaque réponse va dans sa moitié, une seule fois', functi
   assert.strictEqual(W.percent(s.atomo.d), 67);
   assert.deepStrictEqual(W.split(s), s);
 });
-test('série : 10 mots, sans doublon, les moins maîtrisés d’abord, 3 nouveaux au plus', function () {
+test('série : 10 mots, sans doublon, les moins maîtrisés d’abord, aucun mot nouveau', function () {
   var recs = {}, good = answers([[true, '2027-01-01', 'o'], [true, '2027-01-01', 'c'], [true, '2027-01-02', 'c']]);
   WX.list.forEach(function (w) { recs[w.id] = good; });
   recs.nero = answers([[false, '2027-01-01', 'o']]);
   delete recs.krasi;
   for (var k = 0; k < 20; k++) {
     var s = series(recs, { done: ALL });
-    assert.strictEqual(new Set(s.ids).size, 10);
-    assert.strictEqual(s.fresh.length, 3);
-    assert.ok(s.ids.indexOf('nero') !== -1 && s.ids.indexOf('krasi') !== -1);
-    s.ids.forEach(function (id) { assert.ok(WX.byId[id].quick, id); });
+    assert.strictEqual(new Set(s).size, 10);
+    assert.ok(s.indexOf('nero') !== -1 && s.indexOf('krasi') !== -1);
+    s.forEach(function (id) { assert.ok(WX.byId[id].quick && W.learned(WX.byId[id], ALL, {}), id); });
   }
 });
 test('série : dire et écrire se choisissent séparément ; un mot qui attend demain laisse sa place', function () {
   var recs = {}, all = {}, e3 = [[true, '2027-01-01', 'e'], [true, '2027-01-01', 'e'], [true, '2027-01-02', 'e']];
   WX.list.forEach(function (w) { all[w.id] = '2027-01-01'; recs[w.id] = answers(e3); });
   recs.nero = answers(e3.concat([[true, '2027-01-01', 'c'], [true, '2027-01-02', 'c'], [true, '2027-01-03', 'c']]));
-  assert.ok(series(recs, { done: ALL, found: all }).ids.indexOf('nero') === -1);
+  assert.ok(series(recs, { done: ALL, found: all }).indexOf('nero') === -1);
   recs = {}; WX.list.forEach(function (w) { recs[w.id] = answers([[true, '2027-01-08', 'e']]); });
   recs.nero = answers([[true, '2027-01-09', 'e'], [true, '2027-01-09', 'e']]);
-  assert.ok(series(recs, { done: ALL, found: all, side: 'e' }).ids.indexOf('nero') === -1);
+  assert.ok(series(recs, { done: ALL, found: all, side: 'e' }).indexOf('nero') === -1);
 });
 test('tout le dictionnaire peut être maîtrisé avec le seul entraînement, sauf θα, σε et les articles', function () {
   var recs = {}, found = {}, day = '2027-01-01', n = 0;
+  WX.list.forEach(function (w) { found[w.id] = day; });
   ['d', 'e'].forEach(function (side) {
     for (var i = 0; i < 400; i++) {
       if (i % 5 === 0) day = S.addDays(day, 1);
-      var c = W.counts(WX, recs, ALL);
+      var c = W.counts(WX, recs, ALL, found);
       if (!(side === 'd' ? c.leftD : c.leftE)) break;
       var s = series(recs, { done: ALL, found: found, side: side, today: day });
-      s.fresh.forEach(function (id) { found[id] = day; });
-      s.ids.forEach(function (id) { recs[id] = W.record(recs[id], n++ % 7 !== 0, day, side === 'd' ? 'c' : 'e'); });
+      s.forEach(function (id) { recs[id] = W.record(recs[id], n++ % 7 !== 0, day, side === 'd' ? 'c' : 'e'); });
     }
   });
-  var end = W.counts(WX, recs, ALL);
+  var end = W.counts(WX, recs, ALL, found);
   assert.ok(end.both > 0.9 * (end.total - 3), JSON.stringify(end));
   assert.strictEqual(WX.list.filter(function (w) { return !w.quick; }).length, 3);
 });
@@ -871,8 +870,8 @@ test('son généré : le même que les indices écrits à la main', function () 
 test('accueil : comptes des mots maîtrisés et restants', function () {
   var done = { 'alpha-1': '2027-01-01' };
   var e3 = [[true, '2027-01-01', 'e'], [true, '2027-01-01', 'e'], [true, '2027-01-02', 'e']];
-  assert.deepStrictEqual(W.counts(WX, { nota: answers(e3) }, done), { total: 8, both: 0, d: 0, e: 1, leftD: 8, leftE: 7 });
-  assert.deepStrictEqual(W.counts(WX, {}, {}), { total: 0, both: 0, d: 0, e: 0, leftD: 0, leftE: 0 });
+  assert.deepStrictEqual(W.counts(WX, { nota: answers(e3) }, done), { total: 8, known: 5, both: 0, d: 0, e: 1, leftD: 5, leftE: 4 });
+  assert.deepStrictEqual(W.counts(WX, {}, {}), { total: 0, known: 0, both: 0, d: 0, e: 0, leftD: 0, leftE: 0 });
 });
 test('ancienne sauvegarde : l’historique est repris sans rien changer au reste', function () {
   var items = { atomo: { stage: 1, history: [{ d: '2027-01-02', ok: true }, { d: '2027-01-05', ok: false }] }, 'kaf-1': { stage: 0, history: [{ d: '2027-01-05', ok: true }] } };

@@ -380,7 +380,7 @@
 
   function finalOpen() { return !!st.lessonsDone['alpha-6'] && !st.finalTest.passedOn; }
 
-  function wordCounts() { return Words.counts(WORDS, st.words, st.lessonsDone); }
+  function wordCounts() { return Words.counts(WORDS, st.words, st.lessonsDone, st.found); }
 
   var ICON = {
     say: '<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/>',
@@ -409,8 +409,8 @@
     var hard = Object.keys(st.hard).length, toSay = wordsToSay().left;
     var texts = openTexts(), unread = texts.filter(function (t) { return !st.texts[t.id]; }).length;
     return [
-      c.total ? tile('say', 'Dire', 'Traduire à voix haute', left(c.leftD), '#/dire', 'say') : null,
-      c.total ? tile('write', 'Écrire', 'Traduire par écrit', left(c.leftE), '#/ecrire', 'write') : null,
+      c.known ? tile('say', 'Dire', 'Traduire à voix haute', left(c.leftD), '#/dire', 'say') : null,
+      c.known ? tile('write', 'Écrire', 'Traduire par écrit', left(c.leftE), '#/ecrire', 'write') : null,
       texts.length ? tile('text', 'Textes', 'Lire et repérer vos mots', unread ? plural(unread, 'texte', 'textes') + ' à lire' : 'Tous lus ✓', '#/textes') : null,
       hard ? tile('sound', 'Prononcer', 'Redire vos mots difficiles', toSay ? plural(toSay, 'mot', 'mots') + ' à travailler' : plural(hard, 'mot', 'mots') + ' à redire un autre jour', '#/prononcer') : null,
       finalOpen() ? tile('final', 'Test final', '« Je sais lire le grec »', 'Disponible', '#/test-final') : null
@@ -441,9 +441,9 @@
       h('p', { class: 'home-more' }, h('a', { href: '#/lecons' }, 'Toutes les leçons ›')),
       exercises.length ? [
         h('div', { class: 'home-head' }, h('h2', null, 'M’entraîner'),
-          c.total ? h('span', { class: 'muted small-text' }, plural(c.both, 'mot maîtrisé', 'mots maîtrisés') + ' sur ' + c.total) : null),
-        c.total ? bar(c.both, c.total) : null,
-        h('p', { class: 'muted small-text' }, 'En parallèle des leçons : perfectionnez les mots qu’elles ont débloqués.'),
+          c.known ? h('span', { class: 'muted small-text' }, plural(c.both, 'mot maîtrisé', 'mots maîtrisés') + ' sur ' + c.known) : null),
+        c.known ? bar(c.both, c.known) : null,
+        h('p', { class: 'muted small-text' }, 'En parallèle des leçons : perfectionnez les mots que vous y avez appris.'),
         h('div', { class: 'tiles' + (exercises.length % 2 ? ' odd' : '') }, exercises)] : null,
       c.total ? h('a', { class: 'home-row', href: '#/mots' }, icon('words'),
         h('span', { class: 'grow' }, h('strong', null, 'Mes mots'), h('span', { class: 'muted small-text' }, 'Le dictionnaire de vos ' + c.total + ' mots débloqués')), '›') : null,
@@ -1078,9 +1078,9 @@
 
   // Fin de leçon : ce qu'elle vient d'ouvrir dans « M'entraîner ».
   function unlockedLine(lesson) {
-    var n = WORDS.list.filter(function (w) { return w.lesson === lesson.id; }).length;
+    var n = WORDS.list.filter(function (w) { return w.learn === lesson.id; }).length;
     var text = G.texts.some(function (t) { return t.after === lesson.id; });
-    return h('p', null, h('strong', null, plural(n, 'mot débloqué', 'mots débloqués') + (text ? ' et un texte' : '')), ' : à travailler quand vous voulez dans « M’entraîner », sur l’accueil.');
+    return h('p', null, h('strong', null, plural(n, 'mot appris', 'mots appris') + (text ? ' et un texte débloqué' : '')), ' : à travailler quand vous voulez dans « M’entraîner », sur l’accueil.');
   }
 
   function learn(lesson, ids) {
@@ -1424,7 +1424,7 @@
       mount(head(), h('div', { class: 'card' },
         unlockedLine(lesson),
         h('p', null, 'Vos ' + lesson.keep.length + ' mots et les phrases à trou entrent dans vos révisions, à dire et à écrire.'),
-        h('p', null, 'Les autres mots du dialogue se découvrent peu à peu dans « M’entraîner ». Ils ne sont pas nécessaires pour la leçon suivante.'),
+        h('p', null, 'Les autres mots du dialogue sont dans « Mes mots ». Ils ne vous seront pas demandés, sauf si vous les ajoutez à l’entraînement.'),
         h('button', { class: 'primary block', onclick: done }, 'Continuer')));
     }
 
@@ -1826,7 +1826,8 @@
         w.note ? md(w.note, 'p') : null,
         h('p', { class: 'small-text muted', style: 'margin:12px 0 0' }, 'Débloqué dans ', h('a', { href: '#/lecon/' + w.lesson }, shortTitle(l)), ', le ' + fmtDate(st.lessonsDone[w.lesson]))),
       s === 'read'
-        ? h('div', { class: 'card' }, h('p', null, 'Vu en lecture seulement. L’entraînement vous le fera découvrir avant de vous le demander.'))
+        ? h('div', { class: 'card' }, h('p', null, w.quick ? 'Vu en lecture seulement : il ne vous est pas demandé.' : 'Vu en lecture seulement. Ce petit mot ne se travaille que dans des phrases.'),
+            w.quick ? h('button', { class: 'block', type: 'button', onclick: function () { st.found[id] = today; save(); viewWord(id); } }, 'Ajouter à « Dire » et « Écrire »') : null)
         : [hardCard(id), h('p', { class: 'center' }, h('strong', null, s === 'mastered' ? 'Maîtrisé' : 'À renforcer')),
            halfCard('Dire', Words.half(rec, 'd')), halfCard('Écrire', Words.half(rec, 'e')),
            h('p', { class: 'muted small-text' },
@@ -1854,9 +1855,9 @@
   */
   function viewTrain(side) {
     var says = side === 'd', title = says ? 'Dire mes mots' : 'Écrire mes mots';
-    var series = Words.pickSeries(WORDS, st.words, { done: st.lessonsDone, found: st.found, side: side, today: today, max: 10 }, Math.random);
-    if (!series.ids.length) return go('#/');
-    var ex = Rounds.create(series.ids), times = [];
+    var ids = Words.pickSeries(WORDS, st.words, { done: st.lessonsDone, found: st.found, side: side, today: today, max: 10 }, Math.random);
+    if (!ids.length) return go('#/');
+    var ex = Rounds.create(ids), times = [];
 
     function goal() {
       var c = wordCounts(), n = says ? c.leftD : c.leftE;
@@ -1865,26 +1866,24 @@
     function head() { return [h('h1', null, title), h('p', { class: 'muted small-text' }, goal())]; }
     function past(id) { var w = WORDS.byId[id]; return { says: says, fr: w.ask, text: w.say, spec: wordSpec(w) }; }
 
-    discover(series.fresh, head, function () {
-      runExercise({
-        get: function () { return ex; },
-        set: function (n) { ex = n; },
-        head: head,
-        item: function (id, retry, onAnswer, next) {
-          var w = WORDS.byId[id];
-          if (says) return flipCard(w, function (ms) { if (!retry && ms < 60000) times.push(ms); }, function (ok) { onAnswer(ok); next(); });
-          return typedCard({ spec: wordSpec(w), fr: w.ask, audio: w.say, wordAudio: true, hints: wordSpec(w) }, onAnswer, next);
-        },
-        onFirst: function (id, ok, detail) { countWord(id, ok, says ? 'c' : detail.hint ? 'h' : 'e'); mark(says ? SRS.sayKey(id) : id, ok, detail); },
-        past: past,
-        done: result,
-        stop: 'Arrêter ici'
-      });
+    runExercise({
+      get: function () { return ex; },
+      set: function (n) { ex = n; },
+      head: head,
+      item: function (id, retry, onAnswer, next) {
+        var w = WORDS.byId[id];
+        if (says) return flipCard(w, function (ms) { if (!retry && ms < 60000) times.push(ms); }, function (ok) { onAnswer(ok); next(); });
+        return typedCard({ spec: wordSpec(w), fr: w.ask, audio: w.say, wordAudio: true, hints: wordSpec(w) }, onAnswer, next);
+      },
+      onFirst: function (id, ok, detail) { countWord(id, ok, says ? 'c' : detail.hint ? 'h' : 'e'); mark(says ? SRS.sayKey(id) : id, ok, detail); },
+      past: past,
+      done: result,
+      stop: 'Arrêter ici'
     });
 
     function result() {
       var score = Rounds.firstScore(ex);
-      var missed = series.ids.filter(function (id) { return !ex.first[id]; });
+      var missed = ids.filter(function (id) { return !ex.first[id]; });
       var avg = times.reduce(function (a, b) { return a + b; }, 0) / times.length / 1000;
       mount(head(),
         h('div', { class: 'card' },
@@ -1979,7 +1978,7 @@
     return SPEC[w.id] || { kind: 'word', el: w.say, article: w.say === w.el ? w.article : null, alts: w.also };
   }
 
-  // Mots seulement lus dans une leçon : montrés et écoutés d'abord, demandés ensuite dans la série.
+  // Mots à retenir d'une leçon : montrés et écoutés d'abord, demandés ensuite.
   function discover(ids, head, then, text) {
     var i = 0;
     function show() {
@@ -1996,7 +1995,7 @@
           h('p', { class: 'prompt' }, w.fr),
           playBtn(w.say, '▶ Écouter', { mini: true }),
           w.note ? md(w.note, 'p') : null,
-          h('p', { class: 'muted small-text', style: 'margin-top:14px' }, text || 'Répétez-le à voix haute. Il vous sera demandé à la fin de cette série.'),
+          h('p', { class: 'muted small-text', style: 'margin-top:14px' }, text),
           btn),
         stopLink('Arrêter ici'));
       say(w.say);

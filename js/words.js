@@ -11,14 +11,14 @@
   'use strict';
   var Compare = typeof require === 'function' ? require('./compare.js') : root.Compare;
 
-  var KEEP = 20, RECENT = 10, STREAK = 3, FRESH = 3;
+  var KEEP = 20, RECENT = 10, STREAK = 3;
   // Façon de répondre → moitié de la carte : d (dire) ou e (écrire).
   var SIDE = { o: 'd', i: 'd', c: 'd', e: 'e', h: 'e' };
 
   /*
     Tous les mots du cours, dans l'ordre des leçons :
     { id, el, article, fr, ask, say (question et réponse de la carte rapide), note, also (autres réponses justes), base, quick,
-      lesson (débloqué), learn (appris, ou null : à découvrir à l'entraînement), forms }
+      lesson (débloqué), learn (appris, ou null : seulement lu), forms }
   */
   function build(G) {
     var list = [], byId = {}, single = {}, phrases = [];
@@ -193,7 +193,7 @@
   function percent(rec) { return rec && rec.n ? Math.round(100 * rec.k / rec.n) : null; }
 
   function unlocked(w, lessonsDone) { return !!lessonsDone[w.lesson]; }
-  // Appris dans une leçon, ou découvert à l'entraînement (found : id → date). Sinon, il n'est jamais demandé.
+  // Appris dans une leçon, ou ajouté par la personne depuis « Mes mots » (found : id → date). Sinon, il n'est jamais demandé.
   function learned(w, lessonsDone, found) {
     return !!(w.learn && lessonsDone[w.learn]) || !!(found && found[w.id] && unlocked(w, lessonsDone));
   }
@@ -205,30 +205,30 @@
     return learned(w, lessonsDone, found) ? 'learning' : 'read';
   }
 
-  // Mots de l'entraînement : débloqués, sauf les petits mots impossibles à deviner seuls.
-  function trainable(w, lessonsDone) { return w.quick && unlocked(w, lessonsDone); }
+  // Mots de l'entraînement : déjà appris, jamais un mot nouveau ; sauf les petits mots impossibles à deviner seuls.
+  function trainable(w, lessonsDone, found) { return w.quick && learned(w, lessonsDone, found); }
 
-  // Où en est la collection : { total, both, d, e (maîtrisés), leftD, leftE (à maîtriser à l'entraînement) }
-  function counts(index, recs, lessonsDone) {
-    var c = { total: 0, both: 0, d: 0, e: 0, leftD: 0, leftE: 0 };
+  // Où en est la collection : { total (débloqués), known (appris), both, d, e (maîtrisés), leftD, leftE (à maîtriser à l'entraînement) }
+  function counts(index, recs, lessonsDone, found) {
+    var c = { total: 0, known: 0, both: 0, d: 0, e: 0, leftD: 0, leftE: 0 };
     index.list.forEach(function (w) {
       if (!unlocked(w, lessonsDone)) return;
       var d = sideMastered(half(recs[w.id], 'd')), e = sideMastered(half(recs[w.id], 'e'));
       c.total++;
+      if (learned(w, lessonsDone, found)) c.known++;
       if (d) c.d++;
       if (e) c.e++;
       if (d && e) c.both++;
-      if (!d && trainable(w, lessonsDone)) c.leftD++;
-      if (!e && trainable(w, lessonsDone)) c.leftE++;
+      if (!d && trainable(w, lessonsDone, found)) c.leftD++;
+      if (!e && trainable(w, lessonsDone, found)) c.leftE++;
     });
     return c;
   }
 
   /*
-    Une série d'entraînement : { ids, fresh }. side : 'd' (dire) ou 'e' (écrire).
+    Une série d'entraînement : les ids de mots déjà appris. side : 'd' (dire) ou 'e' (écrire).
     Les moins maîtrisés d'abord ; un mot auquel il ne manque qu'une réponse un autre jour attend demain ;
-    les mots maîtrisés en dernier. fresh : 3 mots jamais appris au plus, à découvrir avant d'être demandés,
-    dans l'ordre des leçons ; ils arrivent à la fin de la série.
+    les mots maîtrisés en dernier.
   */
   function pickSeries(index, recs, o, random) {
     function weight(w) {
@@ -241,12 +241,8 @@
       return l.map(function (x) { return { x: x, r: random() }; })
         .sort(function (a, b) { return a.r - b.r; }).map(function (y) { return y.x; });
     }
-    var all = index.list.filter(function (w) { return trainable(w, o.done); });
-    var fresh = all.filter(function (w) { return !learned(w, o.done, o.found); }).slice(0, FRESH);
-    var known = shuffled(all.filter(function (w) { return learned(w, o.done, o.found); }))
-      .sort(function (a, b) { return weight(a) - weight(b); }).slice(0, o.max - fresh.length);
-    function id(w) { return w.id; }
-    return { ids: shuffled(known).concat(fresh).map(id), fresh: fresh.map(id) };
+    return shuffled(shuffled(index.list.filter(function (w) { return trainable(w, o.done, o.found); }))
+      .sort(function (a, b) { return weight(a) - weight(b); }).slice(0, o.max)).map(function (w) { return w.id; });
   }
 
   // Première ouverture : reprendre les tests à froid déjà faits sur les mots de l'alphabet.

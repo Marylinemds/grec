@@ -67,7 +67,7 @@ In a dialogue, `parts` holds the accepted answers: the first option of each part
 
 The whole dialogue is heard, understood and repeated, but only 5 words (`keep`) are learned by heart. Then each line is shown in Greek with one word missing, always a word learned in this lesson or before (`Words.gapWords`). The 5 words and the 6 lines enter the reviews. In the reviews, a line has two words missing once it reaches the 21-day interval, if it holds two learned words. The filled line is checked against the accepted answers (`Words.checkGaps`), and only the missing words count in « Mes mots ».
 
-The other words of the dialogue are discovered in « Dire » and « Écrire », 3 at most per series. Writing whole lines is an optional challenge on the lesson page (`#/defi/…`): it never changes the reviews. « Je transforme une phrase » asks only for the changed word, once the last written answer for that word was right without a hint.
+The other words of the dialogue are in « Mes mots », marked « à découvrir », and are never asked unless the learner adds them. Writing whole lines is an optional challenge on the lesson page (`#/defi/…`): it never changes the reviews. « Je transforme une phrase » asks only for the changed word, once the last written answer for that word was right without a hint.
 
 ## Saying and writing
 
@@ -87,7 +87,7 @@ Every first answer in the cold test, the quick test and the final dictation coun
 
 « Dire » and « Écrire » on the home page train the words of the collection, independently of the lessons, in series of 10, least mastered first (`Words.pickSeries`). « Dire » uses flip cards, « Écrire » typed answers with hints. They ask only for forms seen in a lesson, and count for the words, never for the review schedule.
 
-A word that was only read in a lesson is shown first (« Découvrir »: meaning, sound, audio), 3 at most per series, and asked at the end of that series (`found` in the save). θα, σε and the articles cannot be guessed alone: they only count inside sentences.
+« Dire » and « Écrire » never bring a new word: only words learned in a finished lesson (`Words.learned`). A word that was only read can be added from its page in « Mes mots » (`found` in the save). θα, σε and the articles cannot be guessed alone: they only count inside sentences.
 
 A word has two halves, « Dire » and « Écrire ». A half is mastered with 3 right answers in a row, on at least 2 different days, without a hint. The word is mastered when both halves are. Cold tests from before the collection show in both halves but do not count towards mastery, because the app does not know whether they were said or written.
 
